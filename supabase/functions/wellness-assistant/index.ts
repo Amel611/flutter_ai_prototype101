@@ -69,16 +69,15 @@ Deno.serve(async (req) => {
         },
       );
     }
-
-    if (message.length > 4000) {
-      return new Response(
-        JSON.stringify({ error: "Message is too long." }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
+if (message.length > 16000) {
+  return new Response(
+    JSON.stringify({ error: "Message is too long." }),
+    {
+      status: 400,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    },
+  );
+}
 
     if (!Array.isArray(history) || history.length > 20) {
       return new Response(

@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AchievementService {
@@ -70,8 +69,7 @@ class AchievementService {
 
   /// Unlock an achievement.
   ///
-  /// Supabase automatically awards 100 XP through the
-  /// award_achievement_xp database trigger.
+  /// Supabase automatically awards XP through the database trigger.
   /// Flutter must not award XP separately.
   Future<void> unlockAchievement(
     Map<String, dynamic> achievement,
@@ -97,12 +95,13 @@ class AchievementService {
           .eq('achievement_id', achievementId)
           .maybeSingle();
 
+      // Prevent duplicate achievement unlocking.
       if (existing != null) {
         return;
       }
 
       // Insert the unlocked achievement.
-      // The database trigger automatically awards 100 XP.
+      // The database trigger is responsible for awarding XP.
       await _supabase.from('user_achievements').insert({
         'user_id': user.id,
         'achievement_id': achievementId,

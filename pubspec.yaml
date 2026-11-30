@@ -39,6 +39,7 @@ dependencies:
   flutter_markdown_plus: ^1.0.12
   flutter_localizations:
     sdk: flutter
+  flutter_markdown: ^0.7.7+1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -55,12 +56,14 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - lib/assets/images/avatars/eggs/
+    - lib/assets/images/avatars/bunny/
+    - lib/assets/images/avatars/dragon/
+    - lib/assets/images/avatars/penguin/
+    - lib/assets/images/avatars/phoenix/
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

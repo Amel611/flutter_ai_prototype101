@@ -1,5 +1,5 @@
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProgressScreen extends StatefulWidget {
@@ -13,6 +13,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
   final _supabase = Supabase.instance.client;
 
   List<Map<String, dynamic>> _workouts = [];
+
+  // Weekly goal data returned from Supabase.
+  Map<String, dynamic>? _weeklyGoal;
 
   bool _isLoading = true;
   String? _error;
@@ -49,6 +52,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
 
     try {
+      // Load or create the current weekly goal.
+      final weeklyGoalData = await _supabase.rpc(
+        'get_or_create_current_weekly_goal',
+      );
+
+      debugPrint('Weekly Goal RPC Result: $weeklyGoalData');
+
       // Load workout history.
       final data = await _supabase
           .from('workout_history')
@@ -77,6 +87,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
       _calculateProgress(workouts);
 
       setState(() {
+        _weeklyGoal = weeklyGoalData == null
+            ? null
+            : Map<String, dynamic>.from(weeklyGoalData);
+
         _workouts = workouts;
         _isLoading = false;
         _error = null;
@@ -301,6 +315,185 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
+  // Weekly Goal Card
+  Widget _weeklyGoalCard() {
+    if (_weeklyGoal == null) {
+      return const SizedBox.shrink();
+    }
+
+    final target =
+        (_weeklyGoal!['target_workouts'] as num?)?.toInt() ?? 3;
+
+    final completed =
+        (_weeklyGoal!['completed_workouts'] as num?)?.toInt() ?? 0;
+
+    final remaining = (target - completed).clamp(0, target);
+
+    final progress = target <= 0
+        ? 0.0
+        : (completed / target).clamp(0.0, 1.0).toDouble();
+
+    final percentage = (progress * 100).round();
+
+    final isCompleted = _weeklyGoal!['is_completed'] == true;
+
+    final pink = Colors.pink.shade400;
+    final purple = Colors.purple.shade400;
+
+    String encouragement;
+
+    if (isCompleted) {
+      encouragement = 'Weekly goal completed! Amazing work! 🎉';
+    } else if (completed == 0) {
+      encouragement = 'Start your week strong. Every workout counts!';
+    } else if (remaining == 1) {
+      encouragement = 'Just one more workout to reach your goal!';
+    } else {
+      encouragement = '$remaining workouts left to reach your weekly goal!';
+    }
+
+    return Card(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          gradient: LinearGradient(
+            colors: [
+              Colors.pink.shade50,
+              Colors.purple.shade50,
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Card header
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: pink.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.flag_rounded,
+                    color: purple,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Weekly Goal',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Your weekly fitness challenge',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '$percentage%',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: purple,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 22),
+
+            // Workout counter
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '$completed',
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.bold,
+                    color: purple,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(
+                    bottom: 7,
+                    left: 5,
+                  ),
+                  child: Text(
+                    '/ $target workouts',
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // Progress bar
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 12,
+                backgroundColor: pink.withOpacity(0.15),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isCompleted ? pink : purple,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Encouragement text
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isCompleted
+                      ? Icons.celebration_rounded
+                      : Icons.favorite_rounded,
+                  color: pink,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    encouragement,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Colors.grey.shade700,
+                      fontWeight: isCompleted
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _recentWorkouts() {
     if (_workouts.isEmpty) {
       return const Card(
@@ -401,11 +594,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       ),
                       const SizedBox(height: 20),
 
+                      // Summary metrics
                       GridView.count(
                         crossAxisCount: 2,
                         shrinkWrap: true,
-                        physics:
-                            const NeverScrollableScrollPhysics(),
+                        physics: const NeverScrollableScrollPhysics(),
                         childAspectRatio: 1.15,
                         children: [
                           _metricCard(
@@ -443,10 +636,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
                       const SizedBox(height: 16),
 
+                      // Weekly Activity
                       _weeklyChart(),
+
+                      const SizedBox(height: 16),
+
+                      // Weekly Goal
+                      _weeklyGoalCard(),
 
                       const SizedBox(height: 24),
 
+                      // Recent Workouts
                       const Text(
                         'Recent Workouts',
                         style: TextStyle(

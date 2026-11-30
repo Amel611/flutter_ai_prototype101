@@ -1,12 +1,14 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'avatar_selection_screen.dart';
+import '../services/avatar_service.dart';
 import 'profile_screens.dart';
 import 'workout_history_screen.dart';
 import 'progress_screen.dart';
 import 'achievements_screen.dart';
 import 'wellness_ai_test_screen.dart';
+import '../widgets/daily_coach_card.dart';
+
 // ==========================================
 // AUTHENTICATION SCREEN
 // ==========================================
@@ -236,8 +238,16 @@ class _AuthScreenState extends State<AuthScreen> {
 // WELLNESS AI DASHBOARD
 // ==========================================
 
-class WellnessHomeScreen extends StatelessWidget {
+class WellnessHomeScreen extends StatefulWidget {
   const WellnessHomeScreen({super.key});
+
+  @override
+  State<WellnessHomeScreen> createState() =>
+      _WellnessHomeScreenState();
+}
+
+class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
+  int _companionRefreshKey = 0;
 
   Future<void> _signOut(BuildContext context) async {
     try {
@@ -289,7 +299,6 @@ class WellnessHomeScreen extends StatelessWidget {
     );
   }
 
-  // NEW: Open Achievements and XP screen
   void _openAchievements(BuildContext context) {
     Navigator.push(
       context,
@@ -306,6 +315,25 @@ class WellnessHomeScreen extends StatelessWidget {
         builder: (_) => const WellnessAITestScreen(),
       ),
     );
+  }
+
+  // Open avatar selection and refresh companion when returning.
+  Future<void> _openAvatarSelection(BuildContext context) async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AvatarSelectionScreen(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    // Refresh the companion card after a successful selection.
+    if (result == true) {
+      setState(() {
+        _companionRefreshKey++;
+      });
+    }
   }
 
   @override
@@ -349,6 +377,13 @@ class WellnessHomeScreen extends StatelessWidget {
                 ),
               ),
 
+              const SizedBox(height: 20),
+
+              // USER COMPANION
+              _CompanionCard(
+                key: ValueKey(_companionRefreshKey),
+              ),
+
               const SizedBox(height: 28),
 
               const Text(
@@ -361,8 +396,12 @@ class WellnessHomeScreen extends StatelessWidget {
 
               const SizedBox(height: 16),
 
-              // 1. MY PROFILE
+              // DAILY AI COACH
+              const DailyCoachCard(),
 
+              const SizedBox(height: 20),
+
+              // 1. MY PROFILE
               _DashboardCard(
                 title: 'My Profile',
                 description:
@@ -376,7 +415,6 @@ class WellnessHomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // 2. WORKOUT HISTORY
-
               _DashboardCard(
                 title: 'Workout History',
                 description:
@@ -390,7 +428,6 @@ class WellnessHomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // 3. MY PROGRESS
-
               _DashboardCard(
                 title: 'My Progress',
                 description:
@@ -404,7 +441,6 @@ class WellnessHomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
 
               // 4. ACHIEVEMENTS & XP
-
               _DashboardCard(
                 title: 'Achievements & XP',
                 description:
@@ -414,22 +450,33 @@ class WellnessHomeScreen extends StatelessWidget {
                 color: Colors.orange,
                 onTap: () => _openAchievements(context),
               ),
-            
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            _DashboardCard(
-             title: 'Wellness AI Test',
-             description:
-             'Chat with your AI wellness assistant for fitness nutrition and personalized wellness guidance.',
-             icon: Icons.smart_toy_outlined,
-             color:Colors.pink,
-             onTap: () => _openWellnessAITest(context),
-            ),
+              // 5. AVATAR SELECTION
+              // TEMPORARY: AVATAR SELECTION TEST
+              _DashboardCard(
+                title: 'Choose Your Companion',
+                description:
+                    'Choose your egg and begin your companion journey.',
+                icon: Icons.pets,
+                color: Colors.purpleAccent,
+                onTap: () => _openAvatarSelection(context),
+              ),
 
-            
-            
-            const SizedBox(height: 24),
+              const SizedBox(height: 16),
+
+              _DashboardCard(
+                title: 'Wellness AI Test',
+                description:
+                    'Chat with your AI wellness assistant for fitness nutrition '
+                    'and personalized wellness guidance.',
+                icon: Icons.smart_toy_outlined,
+                color: Colors.pink,
+                onTap: () => _openWellnessAITest(context),
+              ),
+
+              const SizedBox(height: 24),
 
               const Divider(),
 
@@ -528,6 +575,190 @@ class _DashboardCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// USER COMPANION CARD
+// ==========================================
+
+class _CompanionCard extends StatefulWidget {
+  const _CompanionCard({super.key});
+
+  @override
+  State<_CompanionCard> createState() => _CompanionCardState();
+}
+
+class _CompanionCardState extends State<_CompanionCard> {
+  final AvatarService _avatarService = AvatarService();
+
+  Map<String, dynamic>? avatar;
+  int totalXp = 0;
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAvatar();
+  }
+
+  Future<void> _loadAvatar() async {
+    try {
+      final result = await _avatarService.getUserAvatar();
+      final xp = await _avatarService.getTotalXp();
+
+      if (!mounted) return;
+
+      setState(() {
+        avatar = result;
+        totalXp = xp;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  // ==========================================
+  // AVATAR IMAGE PATHS
+  // ==========================================
+
+  /// Returns the egg image for a selected avatar.
+  String _getEggImage(String type) {
+    switch (type) {
+      case 'dragon':
+        return 'lib/assets/images/avatars/eggs/Dragon_egg.jpg';
+
+      case 'bunny':
+        return 'lib/assets/images/avatars/eggs/Bunny_egg.jpg';
+
+      case 'penguin':
+        return 'lib/assets/images/avatars/eggs/Penguin_egg.jpg';
+
+      case 'phoenix':
+        return 'lib/assets/images/avatars/eggs/Phoenix_egg.jpg';
+
+      default:
+        return '';
+    }
+  }
+
+  /// Returns the evolution image for the selected avatar.
+  String _getAvatarImage(String type, int stage) {
+    // Stage 9 (Legendary) uses the final available image, Stage 8.
+    final imageStage = stage.clamp(1, 8);
+
+    switch (type) {
+      case 'dragon':
+        return 'lib/assets/images/avatars/dragon/Stage$imageStage.png';
+
+      case 'bunny':
+        return 'lib/assets/images/avatars/bunny/Stage$imageStage.png';
+
+      case 'penguin':
+        return 'lib/assets/images/avatars/penguin/Stage$imageStage.png';
+
+      case 'phoenix':
+        return 'lib/assets/images/avatars/phoenix/Stage$imageStage.png';
+
+      default:
+        return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(
+            child: CircularProgressIndicator(),
+          ),
+        ),
+      );
+    }
+
+    if (avatar == null) {
+      return const SizedBox.shrink();
+    }
+
+    final avatarType = avatar!['avatar_type'] as String;
+    final avatarStage = (avatar!['avatar_stage'] as num).toInt();
+
+    // At 0 XP, display the egg instead of an evolved avatar.
+    final isEgg = totalXp <= 0;
+
+    final avatarImage = isEgg
+        ? _getEggImage(avatarType)
+        : _getAvatarImage(avatarType, avatarStage);
+
+    return Card(
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 100,
+              height: 120,
+              child: Image.asset(
+                avatarImage,
+                fit: BoxFit.contain,
+              ),
+            ),
+
+            const SizedBox(width: 16),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEgg ? 'Your Egg' : 'Your Companion',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Text(
+                    avatarType[0].toUpperCase() +
+                        avatarType.substring(1),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Text(
+                    isEgg ? 'Waiting to hatch' : 'Evolution Stage $avatarStage',
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    isEgg
+                        ? 'Earn XP to hatch your companion!'
+                        : 'Keep earning XP to help your companion evolve!',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

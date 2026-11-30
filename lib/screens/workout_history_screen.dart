@@ -1,5 +1,5 @@
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class WorkoutHistoryScreen extends StatefulWidget {
@@ -22,8 +22,13 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
   List<Map<String, dynamic>> _workouts = [];
 
+  String? _activeSessionId;
+  int _sessionExerciseCount = 0;
+
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isStartingSession = false;
+  bool _isCompletingSession = false;
 
   @override
   void initState() {
@@ -79,15 +84,68 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     }
   }
 
-  // SAVE A NEW WORKOUT
+  // START A WORKOUT SESSION
+
+  Future<void> _startSession() async {
+    final user = _supabase.auth.currentUser;
+
+    debugPrint('User ID: ${_supabase.auth.currentUser?.id}');
+    debugPrint('Session exists: ${_supabase.auth.currentSession != null}');
+
+    if (user == null) {
+      _showMessage('Please sign in before starting a workout.');
+      return;
+    }
+
+    setState(() {
+      _isStartingSession = true;
+    });
+
+    try {
+      final session = await _supabase
+          .from('workout_sessions')
+          .insert({
+            'user_id': user.id,
+            'status': 'in_progress',
+          })
+          .select('id')
+          .single();
+
+      if (!mounted) return;
+
+      setState(() {
+        _activeSessionId = session['id'].toString();
+        _sessionExerciseCount = 0;
+      });
+
+      _showMessage('Workout session started!');
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage('Could not start workout: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isStartingSession = false;
+        });
+      }
+    }
+  }
+
+  // SAVE AN EXERCISE TO THE CURRENT SESSION
 
   Future<void> _saveWorkout() async {
     if (!_formKey.currentState!.validate()) return;
 
     final user = _supabase.auth.currentUser;
+    final sessionId = _activeSessionId;
 
     if (user == null) {
       _showMessage('Please sign in before saving a workout.');
+      return;
+    }
+
+    if (sessionId == null) {
+      _showMessage('Start a workout session first.');
       return;
     }
 
@@ -100,13 +158,13 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
       await _supabase.from('workout_history').insert({
         'user_id': user.id,
+        'session_id': sessionId,
         'exercise': _exerciseController.text.trim(),
         'sets': int.parse(_setsController.text.trim()),
         'reps': int.parse(_repsController.text.trim()),
         'weight': int.parse(_weightController.text.trim()),
-        'duration_minutes':
-            int.parse(_durationController.text.trim()),
-            'completed_at': completedAt.toIso8601String(),
+        'duration_minutes': int.parse(_durationController.text.trim()),
+        'completed_at': completedAt.toIso8601String(),
       });
 
       _exerciseController.clear();
@@ -115,19 +173,80 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
       _weightController.clear();
       _durationController.clear();
 
+      if (!mounted) return;
+
+      setState(() {
+        _sessionExerciseCount++;
+      });
+
       await _loadWorkouts();
 
       if (!mounted) return;
 
-      _showMessage('Workout saved successfully!');
+      _showMessage('Exercise added to workout session!');
     } catch (error) {
       if (!mounted) return;
 
-      _showMessage('Could not save workout: $error');
+      _showMessage('Could not save exercise: $error');
     } finally {
       if (mounted) {
         setState(() {
           _isSaving = false;
+        });
+      }
+    }
+  }
+
+  // COMPLETE THE CURRENT SESSION
+
+  Future<void> _completeSession() async {
+    final user = _supabase.auth.currentUser;
+    final sessionId = _activeSessionId;
+
+    if (user == null || sessionId == null) {
+      _showMessage('No active workout session.');
+      return;
+    }
+
+    if (_sessionExerciseCount == 0) {
+      _showMessage('Add at least one exercise before completing.');
+      return;
+    }
+
+    setState(() {
+      _isCompletingSession = true;
+    });
+
+    try {
+      await _supabase
+          .from('workout_sessions')
+          .update({
+            'status': 'completed',
+            'completed_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', sessionId)
+          .eq('user_id', user.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        _activeSessionId = null;
+        _sessionExerciseCount = 0;
+      });
+
+      await _loadWorkouts();
+
+      if (!mounted) return;
+
+      _showMessage('Workout completed! You earned 50 XP 🎉');
+    } catch (error) {
+      if (!mounted) return;
+
+      _showMessage('Could not complete workout: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCompletingSession = false;
         });
       }
     }
@@ -149,7 +268,6 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
       completedAt = DateTime.tryParse(dateString);
 
-      // Handle timestamps that use a space instead of T.
       if (completedAt == null &&
           dateString.contains(' ') &&
           !dateString.contains('T')) {
@@ -177,7 +295,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
     final period = localDate.hour >= 12 ? 'PM' : 'AM';
 
-    return '$day/$month/$year • $hour:$minute $period';
+    return "$day/$month/$year • $hour:$minute $period";
   }
 
   // SHOW MESSAGES
@@ -220,9 +338,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   // WORKOUT CARD
 
   Widget _workoutCard(Map<String, dynamic> workout) {
-    final dateLabel = _formatCompletedAt(
-      workout['completed_at'],
-    );
+    final dateLabel = _formatCompletedAt(workout['completed_at']);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -247,21 +363,126 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     );
   }
 
+  // ACTIVE SESSION CARD
+
+  Widget _activeSessionCard() {
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.timer),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Workout In Progress',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              'Exercises added: $_sessionExerciseCount',
+            ),
+
+            const SizedBox(height: 12),
+
+            FilledButton.icon(
+              onPressed: _isCompletingSession || _isSaving
+                  ? null
+                  : _completeSession,
+              icon: const Icon(Icons.check_circle),
+              label: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  _isCompletingSession
+                      ? 'Completing...'
+                      : 'Complete Workout (+50 XP)',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // MAIN SCREEN
 
   @override
   Widget build(BuildContext context) {
+    final hasActiveSession = _activeSessionId != null;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Workout History'),
       ),
-
       body: RefreshIndicator(
         onRefresh: _loadWorkouts,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // RECORD WORKOUT FORM
+            // SESSION START / ACTIVE SESSION
+
+            if (!hasActiveSession)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Workout Session',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      const Text(
+                        'Start a workout session before recording '
+                        'your exercises. Complete it when you finish '
+                        'to earn XP.',
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      FilledButton.icon(
+                        onPressed: _isStartingSession
+                            ? null
+                            : _startSession,
+                        icon: const Icon(Icons.play_arrow),
+                        label: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            _isStartingSession
+                                ? 'Starting...'
+                                : 'Start Workout',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              _activeSessionCard(),
+
+            const SizedBox(height: 16),
+
+            // RECORD EXERCISE FORM
 
             Card(
               child: Padding(
@@ -269,11 +490,10 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                 child: Form(
                   key: _formKey,
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Record a Workout',
+                        'Record an Exercise',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -284,6 +504,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
                       TextFormField(
                         controller: _exerciseController,
+                        enabled: hasActiveSession && !_isSaving,
                         decoration: const InputDecoration(
                           labelText: 'Exercise',
                           hintText: 'e.g. Squats',
@@ -301,17 +522,11 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
                       const SizedBox(height: 12),
 
-                      _numberField(
-                        _setsController,
-                        'Sets',
-                      ),
+                      _numberField(_setsController, 'Sets'),
 
                       const SizedBox(height: 12),
 
-                      _numberField(
-                        _repsController,
-                        'Reps',
-                      ),
+                      _numberField(_repsController, 'Reps'),
 
                       const SizedBox(height: 12),
 
@@ -330,14 +545,15 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                       const SizedBox(height: 16),
 
                       FilledButton(
-                        onPressed:
-                            _isSaving ? null : _saveWorkout,
+                        onPressed: !hasActiveSession || _isSaving
+                            ? null
+                            : _saveWorkout,
                         child: Padding(
                           padding: const EdgeInsets.all(8),
                           child: Text(
                             _isSaving
                                 ? 'Saving...'
-                                : 'Save Workout',
+                                : 'Add Exercise to Session',
                           ),
                         ),
                       ),
@@ -352,7 +568,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
             // PREVIOUS WORKOUTS
 
             const Text(
-              'Previous Workouts',
+              'Previous Exercises',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
