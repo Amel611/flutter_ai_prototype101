@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/social_feed_service.dart';
 import 'create_post_screen.dart';
 import 'post_comments_screen.dart';
@@ -53,6 +54,48 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
   }
 
   // ==========================================
+  // SHARE POST
+  // ==========================================
+
+  Future<void> _sharePost(Map<String, dynamic> post) async {
+    final author = post['author'];
+
+    final displayName = author?['display_name'] ?? 'Community member';
+    final username = author?['username'] ?? 'user';
+    final content = post['content'] ?? '';
+    final isPlan = post['post_type'] == 'plan';
+
+    final postType = isPlan ? 'Activity Plan' : 'Thought';
+
+    final shareText = '''
+$postType shared from the Wellness Community
+
+$displayName (@$username)
+
+$content
+
+Shared from our Wellness Community app.
+''';
+
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: shareText,
+          title: 'Share Community Post',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not share post: $e'),
+        ),
+      );
+    }
+  }
+
+  // ==========================================
   // JOIN / LEAVE ACTIVITY
   // ==========================================
 
@@ -83,7 +126,6 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
         final participantLimit = post['participant_limit'];
         final participantCount = post['participant_count'] ?? 0;
 
-        // Check whether the plan is already full.
         if (participantLimit != null &&
             participantCount >= participantLimit) {
           if (!mounted) return;
@@ -427,7 +469,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
                     size: 18,
                   ),
                   const SizedBox(width: 6),
-                 Text(
+                  Text(
   participantLimit != null
       ? '$participantCount / $participantLimit participants'
       : '$participantCount participants',
@@ -560,6 +602,13 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
                   label: Text(
                     isSaved ? 'Saved' : 'Save',
                   ),
+                ),
+
+                // SHARE
+                IconButton(
+                  onPressed: () => _sharePost(post),
+                  icon: const Icon(Icons.share_outlined),
+                  tooltip: 'Share post',
                 ),
               ],
             ),
