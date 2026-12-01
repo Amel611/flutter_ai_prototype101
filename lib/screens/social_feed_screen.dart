@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../services/social_feed_service.dart';
 import 'create_post_screen.dart';
+import 'post_comments_screen.dart';
 
 class SocialFeedScreen extends StatefulWidget {
   const SocialFeedScreen({super.key});
@@ -57,21 +58,21 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
         centerTitle: false,
         actions: [
           IconButton(
-  onPressed: () async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const CreatePostScreen(),
-      ),
-    );
+            onPressed: () async {
+              final result = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CreatePostScreen(),
+                ),
+              );
 
-    if (result == true && mounted) {
-      await _loadPosts();
-    }
-  },
-  icon: const Icon(Icons.add_circle_outline),
-  tooltip: 'Create post',
-),
+              if (result == true && mounted) {
+                await _loadPosts();
+              }
+            },
+            icon: const Icon(Icons.add_circle_outline),
+            tooltip: 'Create post',
+          ),
         ],
       ),
       body: Column(
@@ -130,9 +131,31 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
     );
   }
 
+  // ==========================================
+  // FEED TAB
+  // ==========================================
+
   Widget _buildFeed() {
+    return _buildPostsList(savedOnly: false);
+  }
+
+  // ==========================================
+  // SAVED TAB
+  // ==========================================
+
+  Widget _buildSaved() {
+    return _buildPostsList(savedOnly: true);
+  }
+
+  // ==========================================
+  // POSTS LIST
+  // ==========================================
+
+  Widget _buildPostsList({required bool savedOnly}) {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
     }
 
     if (_error != null) {
@@ -142,14 +165,25 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.red),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Colors.red,
+              ),
               const SizedBox(height: 12),
-              const Text('Could not load the community feed'),
+              Text(
+                savedOnly
+                    ? 'Could not load saved posts'
+                    : 'Could not load the community feed',
+              ),
               const SizedBox(height: 8),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey,
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -162,27 +196,49 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
       );
     }
 
-    if (_posts.isEmpty) {
+    // Filter posts for the Saved tab.
+    final displayedPosts = savedOnly
+        ? _posts.where((post) => post['saved_by_me'] == true).toList()
+        : _posts;
+
+    // Empty state.
+    if (displayedPosts.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadPosts,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            SizedBox(height: 180),
-            Icon(Icons.people_outline, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
+          children: [
+            const SizedBox(height: 180),
+            Icon(
+              savedOnly
+                  ? Icons.bookmark_outline
+                  : Icons.people_outline,
+              size: 64,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 16),
             Center(
               child: Text(
-                'Your community feed is empty',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                savedOnly
+                    ? 'Your saved posts'
+                    : 'Your community feed is empty',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Center(
-              child: Text(
-                'Be the first to share a thought or activity plan!',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  savedOnly
+                      ? 'Posts and activity plans you save will appear here.'
+                      : 'Be the first to share a thought or activity plan!',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.grey),
+                ),
               ),
             ),
           ],
@@ -190,89 +246,169 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
       );
     }
 
+    // Display posts.
     return RefreshIndicator(
       onRefresh: _loadPosts,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: _posts.length,
+        itemCount: displayedPosts.length,
         itemBuilder: (context, index) {
-          final post = _posts[index];
-          final author = post['author'];
-
-          final displayName = author?['display_name'] ?? 'Community member';
-          final username = author?['username'] ?? 'user';
-
-          return Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const CircleAvatar(
-                        child: Icon(Icons.person_outline),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              displayName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              '@$username',
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Chip(
-                        label: Text(
-                          post['post_type'] == 'plan' ? 'Activity Plan' : 'Thought',
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(post['content'] ?? ''),
-                ],
-              ),
-            ),
-          );
+          final post = displayedPosts[index];
+          return _buildPostCard(post);
         },
       ),
     );
   }
 
-  Widget _buildSaved() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.bookmark_outline, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'Your saved posts',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Posts and activity plans you save will appear here.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
+  // ==========================================
+  // POST CARD
+  // ==========================================
+
+  Widget _buildPostCard(Map<String, dynamic> post) {
+    final author = post['author'];
+
+    final displayName = author?['display_name'] ?? 'Community member';
+    final username = author?['username'] ?? 'user';
+    final isLiked = post['liked_by_me'] == true;
+    final isSaved = post['saved_by_me'] == true;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Author and post type
+            Row(
+              children: [
+                const CircleAvatar(
+                  child: Icon(Icons.person_outline),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayName,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '@$username',
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    post['post_type'] == 'plan'
+                        ? 'Activity Plan'
+                        : 'Thought',
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // Post content
+            Text(post['content'] ?? ''),
+
+            const SizedBox(height: 12),
+
+            // Post actions
+            Row(
+              children: [
+                // LIKE
+                TextButton.icon(
+                  onPressed: () async {
+                    try {
+                      await _feedService.toggleLike(
+                        post['id'].toString(),
+                        isLiked,
+                      );
+
+                      await _loadPosts();
+                    } catch (e) {
+                      if (!mounted) return;
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Could not update like: $e'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: Icon(
+                    isLiked
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    color: isLiked ? Colors.red : null,
+                  ),
+                  label: Text('${post['like_count'] ?? 0}'),
+                ),
+
+                // COMMENTS
+                TextButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PostCommentsScreen(
+                          postId: post['id'].toString(),
+                        ),
+                      ),
+                    );
+
+                    if (mounted) {
+                      await _loadPosts();
+                    }
+                  },
+                  icon: const Icon(Icons.comment_outlined),
+                  label: const Text('Comments'),
+                ),
+
+                // SAVE / UNSAVE
+                TextButton.icon(
+                  onPressed: () async {
+                    try {
+                      await _feedService.toggleSave(
+                        post['id'].toString(),
+                        isSaved,
+                      );
+
+                      await _loadPosts();
+                    } catch (e) {
+                      if (!mounted) return;
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Could not save post: $e'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: Icon(
+                    isSaved
+                        ? Icons.bookmark
+                        : Icons.bookmark_border,
+                  ),
+                  label: Text(
+                    isSaved ? 'Saved' : 'Save',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
-

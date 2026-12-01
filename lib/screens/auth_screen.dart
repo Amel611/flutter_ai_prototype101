@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'avatar_selection_screen.dart';
@@ -7,6 +8,7 @@ import 'workout_history_screen.dart';
 import 'progress_screen.dart';
 import 'achievements_screen.dart';
 import 'wellness_ai_test_screen.dart';
+import 'social_feed_screen.dart';
 import '../widgets/daily_coach_card.dart';
 
 // ==========================================
@@ -317,6 +319,16 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
     );
   }
 
+  // Open Community Feed
+  void _openCommunity(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SocialFeedScreen(),
+      ),
+    );
+  }
+
   // Open avatar selection and refresh companion when returning.
   Future<void> _openAvatarSelection(BuildContext context) async {
     final result = await Navigator.push<bool>(
@@ -453,7 +465,20 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
 
               const SizedBox(height: 16),
 
-              // 5. AVATAR SELECTION
+              // 5. COMMUNITY FEED
+              _DashboardCard(
+                title: 'Community',
+                description:
+                    'Share thoughts, discover activities, connect with others '
+                    'and join fitness plans.',
+                icon: Icons.people_outline,
+                color: Colors.blue,
+                onTap: () => _openCommunity(context),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 6. AVATAR SELECTION
               // TEMPORARY: AVATAR SELECTION TEST
               _DashboardCard(
                 title: 'Choose Your Companion',
@@ -466,6 +491,7 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
 
               const SizedBox(height: 16),
 
+              // 7. WELLNESS AI TEST
               _DashboardCard(
                 title: 'Wellness AI Test',
                 description:
@@ -538,7 +564,7 @@ class _DashboardCard extends StatelessWidget {
                 child: Icon(
                   icon,
                   color: color,
-                  size: 32,
+          size: 32,
                 ),
               ),
 
