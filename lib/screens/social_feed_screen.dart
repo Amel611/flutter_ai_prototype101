@@ -21,6 +21,15 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
   List<Map<String, dynamic>> _posts = [];
 
   final Set<String> _joiningPostIds = {};
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String _searchFilter = 'All';
+
+@override
+void dispose() {
+  _searchController.dispose();
+  super.dispose();
+}
 
   @override
   void initState() {
@@ -205,6 +214,63 @@ Shared from our Wellness Community app.
       body: Column(
         children: [
           Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 16),
+  child: TextField(
+    controller: _searchController,
+    onChanged: (value) {
+      setState(() {
+        _searchQuery = value.trim().toLowerCase();
+      });
+    },
+    decoration: InputDecoration(
+      hintText: 'Search activities, thoughts, or users...',
+      prefixIcon: const Icon(Icons.search),
+      suffixIcon: _searchQuery.isNotEmpty
+          ? IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () {
+                _searchController.clear();
+                setState(() {
+                  _searchQuery = '';
+                });
+              },
+            )
+          : null,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+    ),
+  ),
+),
+const SizedBox(height: 12),
+Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 16),
+  child: SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: ['All', 'Activities', 'Thoughts', 'Users'].map((filter) {
+        final isSelected = _searchFilter == filter;
+
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(filter),
+            selected: isSelected,
+            onSelected: (_) {
+              setState(() {
+                _searchFilter = filter;
+              });
+            },
+          ),
+        );
+      }).toList(),
+    ),
+  ),
+),
+const SizedBox(height: 12),
+
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
@@ -273,6 +339,40 @@ Shared from our Wellness Community app.
   Widget _buildSaved() {
     return _buildPostsList(savedOnly: true);
   }
+  bool _matchesSearch(Map<String, dynamic> post) {
+  final query = _searchQuery;
+  final author = post['author'];
+
+  final displayName = (author?['display_name'] ?? '').toString().toLowerCase();
+  final username = (author?['username'] ?? '').toString().toLowerCase();
+  final content = (post['content'] ?? '').toString().toLowerCase();
+
+  final isPlan = post['post_type'] == 'plan';
+
+  final activityTitle =
+      (post['activity_title'] ?? '').toString().toLowerCase();
+  final activityType =
+      (post['activity_type'] ?? '').toString().toLowerCase();
+  final location = (post['location'] ?? '').toString().toLowerCase();
+
+  final matchesText = query.isEmpty ||
+      content.contains(query) ||
+      displayName.contains(query) ||
+      username.contains(query) ||
+      activityTitle.contains(query) ||
+      activityType.contains(query) ||
+      location.contains(query);
+
+  final matchesFilter = switch (_searchFilter) {
+    'Activities' => isPlan,
+    'Thoughts' => !isPlan,
+    'Users' =>
+      displayName.contains(query) || username.contains(query),
+    _ => true,
+  };
+
+  return matchesText && matchesFilter;
+}
 
   // ==========================================
   // POSTS LIST
@@ -323,9 +423,15 @@ Shared from our Wellness Community app.
       );
     }
 
-    final displayedPosts = savedOnly
-        ? _posts.where((post) => post['saved_by_me'] == true).toList()
-        : _posts;
+  final displayedPosts = _posts.where((post) {
+  final isSaved = post['saved_by_me'] == true;
+
+  if (savedOnly && !isSaved) {
+    return false;
+  }
+
+  return _matchesSearch(post);
+}).toList();
 
     if (displayedPosts.isEmpty) {
       return RefreshIndicator(
