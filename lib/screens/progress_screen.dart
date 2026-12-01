@@ -10,11 +10,10 @@ class ProgressScreen extends StatefulWidget {
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  final _supabase = Supabase.instance.client;
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   List<Map<String, dynamic>> _workouts = [];
 
-  // Weekly goal data returned from Supabase.
   Map<String, dynamic>? _weeklyGoal;
 
   bool _isLoading = true;
@@ -29,7 +28,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
   List<String> _weekdays = [];
 
   final List<String> _weekdayNames = [
-    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
   ];
 
   @override
@@ -167,6 +172,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
       // Today always appears at index 6.
       final dayIndex = workoutDay.difference(sevenDaysAgo).inDays;
+
+      if (dayIndex < 0 || dayIndex > 6) continue;
 
       _weeklyActivity[dayIndex]++;
 
@@ -315,7 +322,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  // Weekly Goal Card
+  // ==========================================
+  // WEEKLY GOAL CARD
+  // ==========================================
+
   Widget _weeklyGoalCard() {
     if (_weeklyGoal == null) {
       return const SizedBox.shrink();
@@ -494,6 +504,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
+  // ==========================================
+  // RECENT WORKOUTS
+  // ==========================================
+
   Widget _recentWorkouts() {
     if (_workouts.isEmpty) {
       return const Card(
@@ -530,6 +544,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
       }).toList(),
     );
   }
+
+  // ==========================================
+  // MAIN SCREEN
+  // ==========================================
 
   @override
   Widget build(BuildContext context) {
@@ -624,9 +642,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                           ),
                           _metricCard(
                             title: 'This Week',
-                            value: '${_weeklyActivity.reduce(
-                              (a, b) => a + b,
-                            )}',
+                            value: '${_weeklyActivity.reduce((a, b) => a + b)}',
                             subtitle: 'Recorded workouts',
                             icon: Icons.trending_up,
                             color: Colors.blue,

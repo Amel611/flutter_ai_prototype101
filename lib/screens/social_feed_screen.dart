@@ -19,6 +19,8 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
   String? _error;
   List<Map<String, dynamic>> _posts = [];
 
+  final Set<String> _joiningPostIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -47,6 +49,89 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  // ==========================================
+  // JOIN / LEAVE ACTIVITY
+  // ==========================================
+
+  Future<void> _toggleJoinActivity(
+    Map<String, dynamic> post,
+  ) async {
+    final postId = post['id'].toString();
+    final isJoined = post['joined_by_me'] == true;
+
+    if (_joiningPostIds.contains(postId)) return;
+
+    setState(() {
+      _joiningPostIds.add(postId);
+    });
+
+    try {
+      if (isJoined) {
+        await _feedService.leaveActivity(postId);
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You left the activity plan.'),
+          ),
+        );
+      } else {
+        final participantLimit = post['participant_limit'];
+        final participantCount = post['participant_count'] ?? 0;
+
+        // Check whether the plan is already full.
+        if (participantLimit != null &&
+            participantCount >= participantLimit) {
+          if (!mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('This activity plan is full.'),
+            ),
+          );
+
+          return;
+        }
+
+        final success = await _feedService.joinActivity(postId);
+
+        if (!mounted) return;
+
+        if (!success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not join this activity plan.'),
+            ),
+          );
+          return;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You joined the activity plan!'),
+          ),
+        );
+      }
+
+      await _loadPosts();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Activity action failed: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _joiningPostIds.remove(postId);
+        });
+      }
     }
   }
 
@@ -196,12 +281,10 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
       );
     }
 
-    // Filter posts for the Saved tab.
     final displayedPosts = savedOnly
         ? _posts.where((post) => post['saved_by_me'] == true).toList()
         : _posts;
 
-    // Empty state.
     if (displayedPosts.isEmpty) {
       return RefreshIndicator(
         onRefresh: _loadPosts,
@@ -246,7 +329,6 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
       );
     }
 
-    // Display posts.
     return RefreshIndicator(
       onRefresh: _loadPosts,
       child: ListView.builder(
@@ -271,6 +353,18 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
     final username = author?['username'] ?? 'user';
     final isLiked = post['liked_by_me'] == true;
     final isSaved = post['saved_by_me'] == true;
+    final isPlan = post['post_type'] == 'plan';
+    final isJoined = post['joined_by_me'] == true;
+
+    final postId = post['id'].toString();
+    final isJoinLoading = _joiningPostIds.contains(postId);
+
+    final participantCount = post['participant_count'] ?? 0;
+    final participantLimit = post['participant_limit'];
+
+    final isFull = participantLimit != null &&
+        participantCount >= participantLimit &&
+        !isJoined;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -279,7 +373,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Author and post type
+            // AUTHOR AND POST TYPE
             Row(
               children: [
                 const CircleAvatar(
@@ -308,9 +402,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
                 ),
                 Chip(
                   label: Text(
-                    post['post_type'] == 'plan'
-                        ? 'Activity Plan'
-                        : 'Thought',
+                    isPlan ? 'Activity Plan' : 'Thought',
                   ),
                 ),
               ],
@@ -318,12 +410,77 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
 
             const SizedBox(height: 12),
 
-            // Post content
+            // POST CONTENT
             Text(post['content'] ?? ''),
+
+            // ==========================================
+            // JOIN / LEAVE ACTIVITY PLAN
+            // ==========================================
+
+            if (isPlan) ...[
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  const Icon(
+                    Icons.people_outline,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                 Text(
+  participantLimit != null
+      ? '$participantCount / $participantLimit participants'
+      : '$participantCount participants',
+  style: const TextStyle(
+    color: Colors.grey,
+    fontSize: 13,
+  ),
+),
+                ],
+              ),
+
+              const SizedBox(height: 8),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: isJoinLoading || isFull
+                      ? null
+                      : () => _toggleJoinActivity(post),
+                  icon: isJoinLoading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(
+                          isJoined
+                              ? Icons.exit_to_app
+                              : Icons.group_add_outlined,
+                        ),
+                  label: Text(
+                    isJoinLoading
+                        ? 'Please wait...'
+                        : isJoined
+                            ? 'Leave Activity'
+                            : isFull
+                                ? 'Plan Full'
+                                : 'Join Activity',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isJoined
+                        ? Colors.red
+                        : Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
 
             const SizedBox(height: 12),
 
-            // Post actions
+            // POST ACTIONS
             Row(
               children: [
                 // LIKE
@@ -331,7 +488,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
                   onPressed: () async {
                     try {
                       await _feedService.toggleLike(
-                        post['id'].toString(),
+                        postId,
                         isLiked,
                       );
 
@@ -362,7 +519,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => PostCommentsScreen(
-                          postId: post['id'].toString(),
+                          postId: postId,
                         ),
                       ),
                     );
@@ -380,7 +537,7 @@ class _SocialFeedScreenState extends State<SocialFeedScreen> {
                   onPressed: () async {
                     try {
                       await _feedService.toggleSave(
-                        post['id'].toString(),
+                        postId,
                         isSaved,
                       );
 
