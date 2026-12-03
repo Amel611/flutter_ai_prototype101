@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'avatar_selection_screen.dart';
@@ -26,6 +25,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final emailController = TextEditingController();
+  final usernameController = TextEditingController();
   final passwordController = TextEditingController();
 
   bool isLogin = true;
@@ -35,8 +35,25 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void dispose() {
     emailController.dispose();
+    usernameController.dispose();
     passwordController.dispose();
     super.dispose();
+  }
+
+  /// Returns true when the normalized username is not already registered.
+  ///
+  /// public_profiles must have a SELECT policy for anon and authenticated,
+  /// because this check also runs before a new user signs in.
+  Future<bool> _isUsernameAvailable(String username) async {
+    final normalizedUsername = username.trim().toLowerCase();
+
+    final existingProfiles = await Supabase.instance.client
+        .from('public_profiles')
+        .select('user_id')
+        .eq('username', normalizedUsername)
+        .limit(1);
+
+    return existingProfiles.isEmpty;
   }
 
   Future<void> _submit() async {
@@ -51,6 +68,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
       final email = emailController.text.trim();
       final password = passwordController.text;
+      final username = usernameController.text.trim().toLowerCase();
 
       if (isLogin) {
         await supabase.auth.signInWithPassword(
@@ -58,19 +76,38 @@ class _AuthScreenState extends State<AuthScreen> {
           password: password,
         );
       } else {
+        // Check username availability before creating the auth account.
+        // Usernames are normalized to lowercase before this check.
+        final usernameAvailable =
+            await _isUsernameAvailable(username);
+
+        if (!usernameAvailable) {
+          throw Exception(
+            'This username is already taken. Please choose another.',
+          );
+        }
+
+        // Create account and attach username metadata.
         final response = await supabase.auth.signUp(
           email: email,
           password: password,
+          data: {
+            'username': username,
+            'display_name': username,
+          },
         );
 
         if (!mounted) return;
 
+        // Email confirmation may be required.
+        // The database trigger creates public_profiles automatically.
         if (response.session == null) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Account created. Please check your email to confirm your account.',
+                'Account created! Please check your email to confirm your account.',
               ),
+              duration: Duration(seconds: 6),
             ),
           );
 
@@ -101,7 +138,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Something went wrong: $error'),
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+          duration: const Duration(seconds: 6),
         ),
       );
     } finally {
@@ -142,12 +182,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         : 'Create your account',
                     textAlign: TextAlign.center,
                     style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall,
+                        .textTheme.headlineSmall,
                   ),
 
                   const SizedBox(height: 24),
 
+                  // EMAIL
                   TextFormField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -168,6 +208,51 @@ class _AuthScreenState extends State<AuthScreen> {
 
                   const SizedBox(height: 16),
 
+                  // USERNAME - SIGNUP ONLY
+                  if (!isLogin) ...[
+                    TextFormField(
+                      controller: usernameController,
+                      textCapitalization: TextCapitalization.none,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        hintText: 'e.g. amal_01',
+                        prefixText: '@',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.alternate_email),
+                      ),
+                      validator: (value) {
+                        if (isLogin) return null;
+
+                        final username = value?.trim() ?? '';
+
+                        if (username.isEmpty) {
+                          return 'Please choose a username';
+                        }
+
+                        if (!RegExp(
+                          r'^[a-zA-Z0-9_]{3,20}$',
+                        ).hasMatch(username)) {
+                          return 'Use 3-20 letters, numbers or underscores';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Text(
+                      'Your username will be visible to other users in Community.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+                  ],
+
+                  // PASSWORD
                   TextFormField(
                     controller: passwordController,
                     obscureText: obscurePassword,
@@ -207,7 +292,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ? 'Please wait...'
                             : isLogin
                                 ? 'Log in'
-                                : 'Sign up',
+                                : 'Create Account',
                       ),
                     ),
                   ),
@@ -524,7 +609,6 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
     );
   }
 }
-
 // ==========================================
 // REUSABLE DASHBOARD CARD
 // ==========================================
@@ -564,7 +648,7 @@ class _DashboardCard extends StatelessWidget {
                 child: Icon(
                   icon,
                   color: color,
-          size: 32,
+                  size: 32,
                 ),
               ),
 
@@ -651,8 +735,7 @@ class _CompanionCardState extends State<_CompanionCard> {
       });
     }
   }
-
-  // ==========================================
+    // ==========================================
   // AVATAR IMAGE PATHS
   // ==========================================
 
@@ -770,7 +853,9 @@ class _CompanionCardState extends State<_CompanionCard> {
                   const SizedBox(height: 6),
 
                   Text(
-                    isEgg ? 'Waiting to hatch' : 'Evolution Stage $avatarStage',
+                    isEgg
+                        ? 'Waiting to hatch'
+                        : 'Evolution Stage $avatarStage',
                   ),
 
                   const SizedBox(height: 8),

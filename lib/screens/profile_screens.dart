@@ -378,10 +378,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'fitness_level': selectedActivityLevel,
       };
 
-      // Save latest profile information.
-      await supabase.from('profiles').upsert(profileData);
+      // Save latest wellness profile information.
+await supabase.from('profiles').upsert(profileData);
 
-      await _saveFitnessGoal();
+// Synchronize the public display name.
+await supabase
+    .from('public_profiles')
+    .update({
+      'display_name': nameController.text.trim(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    })
+    .eq('user_id', user.id);
+
+await _saveFitnessGoal();
 
       // Check the latest historical measurement.
       try {
