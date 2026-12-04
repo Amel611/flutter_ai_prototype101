@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../widgets/rally_background.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -29,6 +31,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool isSavingCycle = false;
   bool isSavingProfile = false;
 
+  static const Color white = Colors.white;
+  static const Color dropdownBackground = Color(0xFF263746);
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +61,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       firstDate: DateTime(2000),
       lastDate: now,
       helpText: 'Select period start date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: white,
+              onPrimary: dropdownBackground,
+              surface: dropdownBackground,
+              onSurface: white,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
 
     if (pickedDate != null && mounted) {
@@ -379,18 +397,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       };
 
       // Save latest wellness profile information.
-await supabase.from('profiles').upsert(profileData);
+      await supabase.from('profiles').upsert(profileData);
 
-// Synchronize the public display name.
-await supabase
-    .from('public_profiles')
-    .update({
-      'display_name': nameController.text.trim(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    })
-    .eq('user_id', user.id);
+      // Synchronize the public display name.
+      await supabase
+          .from('public_profiles')
+          .update({
+            'display_name': nameController.text.trim(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('user_id', user.id);
 
-await _saveFitnessGoal();
+      await _saveFitnessGoal();
 
       // Check the latest historical measurement.
       try {
@@ -500,310 +518,489 @@ await _saveFitnessGoal();
     final showMenstrualTracker =
         (selectedGender ?? '').trim().toLowerCase() == 'female';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Your Profile'),
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme.apply(
+          bodyColor: white,
+          displayColor: white,
+        ),
+        iconTheme: const IconThemeData(
+          color: white,
+        ),
+        dividerColor: white,
+        listTileTheme: const ListTileThemeData(
+          textColor: white,
+          iconColor: white,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          labelStyle: TextStyle(color: white),
+          floatingLabelStyle: TextStyle(color: white),
+          hintStyle: TextStyle(color: white),
+          helperStyle: TextStyle(color: white),
+          errorStyle: TextStyle(color: white),
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: white),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: white, width: 2),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: white),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: white, width: 2),
+          ),
+          border: OutlineInputBorder(
+            borderSide: BorderSide(color: white),
+          ),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.all(white),
+          trackColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? white.withValues(alpha: 0.4)
+                : white.withValues(alpha: 0.2),
+          ),
+        ),
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: white,
+          onSurface: white,
+        ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Tell us about yourself',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'This information will help Wellness AI create a personalized plan for you.',
-                  style: TextStyle(fontSize: 15),
-                ),
-                const SizedBox(height: 25),
-
-                TextFormField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Name',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: dobController,
-                  readOnly: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Date of Birth',
-                    border: OutlineInputBorder(),
-                    suffixIcon: Icon(Icons.calendar_today),
-                  ),
-                  onTap: () async {
-                    final pickedDate = await showDatePicker(
-                      context: context,
-                      initialDate: DateTime(2000),
-                      firstDate: DateTime(1920),
-                      lastDate: DateTime.now(),
-                    );
-
-                    if (pickedDate != null && mounted) {
-                      setState(() {
-                        dobController.text =
-                            '${pickedDate.year}-'
-                            '${pickedDate.month.toString().padLeft(2, '0')}-'
-                            '${pickedDate.day.toString().padLeft(2, '0')}';
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                DropdownButtonFormField<String>(
-                  initialValue: selectedGender,
-                  decoration: const InputDecoration(
-                    labelText: 'Gender',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Male',
-                      child: Text('Male'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Female',
-                      child: Text('Female'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      selectedGender = value;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: heightController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Height (cm)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: weightController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Weight (kg)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                TextFormField(
-                  controller: healthBackgroundController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Health Background',
-                    hintText:
-                        'Tell us about any relevant health conditions or concerns',
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                DropdownButtonFormField<String>(
-                  initialValue: selectedGoal,
-                  decoration: const InputDecoration(
-                    labelText: 'Fitness Goal',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Lose Weight',
-                      child: Text('Lose Weight'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Maintain Weight',
-                      child: Text('Maintain Weight'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Build Muscle',
-                      child: Text('Build Muscle'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Improve Fitness',
-                      child: Text('Improve Fitness'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      selectedGoal = value;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                DropdownButtonFormField<String>(
-                  initialValue: selectedActivityLevel,
-                  decoration: const InputDecoration(
-                    labelText: 'Activity Level',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Beginner',
-                      child: Text('Beginner'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Lightly Active',
-                      child: Text('Lightly Active'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Moderately Active',
-                      child: Text('Moderately Active'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Very Active',
-                      child: Text('Very Active'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      selectedActivityLevel = value;
-                    });
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                DropdownButtonFormField<String>(
-                  initialValue: selectedDietaryPreference,
-                  decoration: const InputDecoration(
-                    labelText: 'Dietary Preference',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'No preference',
-                      child: Text('No preference'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'High protein',
-                      child: Text('High protein'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Vegetarian',
-                      child: Text('Vegetarian'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Vegan',
-                      child: Text('Vegan'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Dairy-free',
-                      child: Text('Dairy-free'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Gluten-free',
-                      child: Text('Gluten-free'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Low-Salt',
-                      child: Text('Low-Salt'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      selectedDietaryPreference = value;
-                    });
-                  },
-                ),
-
-                if (showMenstrualTracker) ...[
-                  const SizedBox(height: 24),
-                  const Divider(),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Menstrual Cycle Tracker',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Track your period start date to help personalize '
-                    'your wellness and workout recommendations.',
-                  ),
-                  const SizedBox(height: 12),
-
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Has your period started?'),
-                    value: periodStarted,
-                    onChanged: (value) {
-                      setState(() {
-                        periodStarted = value;
-
-                        if (!value) {
-                          periodStartDate = null;
-                        }
-                      });
-                    },
-                  ),
-
-                  if (periodStarted) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Period start date'),
-                      subtitle: Text(
-                        periodStartDate == null
-                            ? 'Please select the date'
-                            : '${periodStartDate!.year}-'
-                              '${periodStartDate!.month.toString().padLeft(2, '0')}-'
-                              '${periodStartDate!.day.toString().padLeft(2, '0')}',
+      child: RallyBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            iconTheme: const IconThemeData(color: white),
+            title: const Text(
+              'Your Profile',
+              style: TextStyle(color: white),
+            ),
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Tell us about yourself',
+                      style: TextStyle(
+                        color: white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
                       ),
-                      trailing: const Icon(Icons.calendar_month),
-                      onTap: _selectPeriodStartDate,
                     ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'This information will help Wellness AI create a personalized plan for you.',
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: white,
+                      ),
+                    ),
+                    const SizedBox(height: 25),
+
+                    // Name
+                    TextFormField(
+                      controller: nameController,
+                      style: const TextStyle(color: white),
+                      cursorColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Date of Birth
+                    TextFormField(
+                      controller: dobController,
+                      readOnly: true,
+                      style: const TextStyle(color: white),
+                      cursorColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Date of Birth',
+                        border: OutlineInputBorder(),
+                        suffixIcon: Icon(
+                          Icons.calendar_today,
+                          color: white,
+                        ),
+                      ),
+                      onTap: () async {
+                        final pickedDate = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime(2000),
+                          firstDate: DateTime(1920),
+                          lastDate: DateTime.now(),
+                          builder: (context, child) {
+                            return Theme(
+                              data: Theme.of(context).copyWith(
+                                colorScheme: const ColorScheme.dark(
+                                  primary: white,
+                                  onPrimary: dropdownBackground,
+                                  surface: dropdownBackground,
+                                  onSurface: white,
+                                ),
+                              ),
+                              child: child!,
+                            );
+                          },
+                        );
+
+                        if (pickedDate != null && mounted) {
+                          setState(() {
+                            dobController.text =
+                                '${pickedDate.year}-'
+                                '${pickedDate.month.toString().padLeft(2, '0')}-'
+                                '${pickedDate.day.toString().padLeft(2, '0')}';
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Gender
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedGender,
+                      style: const TextStyle(color: white),
+                      dropdownColor: dropdownBackground,
+                      iconEnabledColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Gender',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Male',
+                          child: Text(
+                            'Male',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Female',
+                          child: Text(
+                            'Female',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          selectedGender = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Height
+                    TextFormField(
+                      controller: heightController,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(color: white),
+                      cursorColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Height (cm)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Weight
+                    TextFormField(
+                      controller: weightController,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(color: white),
+                      cursorColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Weight (kg)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Health Background
+                    TextFormField(
+                      controller: healthBackgroundController,
+                      maxLines: 3,
+                      style: const TextStyle(color: white),
+                      cursorColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Health Background',
+                        hintText:
+                            'Tell us about any relevant health conditions or concerns',
+                        border: OutlineInputBorder(),
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Fitness Goal
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedGoal,
+                      style: const TextStyle(color: white),
+                      dropdownColor: dropdownBackground,
+                      iconEnabledColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Fitness Goal',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Lose Weight',
+                          child: Text(
+                            'Lose Weight',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Maintain Weight',
+                          child: Text(
+                            'Maintain Weight',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Build Muscle',
+                          child: Text(
+                            'Build Muscle',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Improve Fitness',
+                          child: Text(
+                            'Improve Fitness',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          selectedGoal = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Activity Level
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedActivityLevel,
+                      style: const TextStyle(color: white),
+                      dropdownColor: dropdownBackground,
+                      iconEnabledColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Activity Level',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Beginner',
+                          child: Text(
+                            'Beginner',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Lightly Active',
+                          child: Text(
+                            'Lightly Active',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Moderately Active',
+                          child: Text(
+                            'Moderately Active',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Very Active',
+                          child: Text(
+                            'Very Active',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          selectedActivityLevel = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Dietary Preference
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedDietaryPreference,
+                      style: const TextStyle(color: white),
+                      dropdownColor: dropdownBackground,
+                      iconEnabledColor: white,
+                      decoration: const InputDecoration(
+                        labelText: 'Dietary Preference',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'No preference',
+                          child: Text(
+                            'No preference',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'High protein',
+                          child: Text(
+                            'High protein',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Vegetarian',
+                          child: Text(
+                            'Vegetarian',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Vegan',
+                          child: Text(
+                            'Vegan',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Dairy-free',
+                          child: Text(
+                            'Dairy-free',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Gluten-free',
+                          child: Text(
+                            'Gluten-free',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Low-Salt',
+                          child: Text(
+                            'Low-Salt',
+                            style: TextStyle(color: white),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          selectedDietaryPreference = value;
+                        });
+                      },
+                    ),
+
+                    // Menstrual Cycle Tracker
+                    if (showMenstrualTracker) ...[
+                      const SizedBox(height: 24),
+                      const Divider(
+                        color: white,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Menstrual Cycle Tracker',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: white,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Track your period start date to help personalize '
+                        'your wellness and workout recommendations.',
+                        style: TextStyle(color: white),
+                      ),
+                      const SizedBox(height: 12),
+
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Has your period started?',
+                          style: TextStyle(color: white),
+                        ),
+                        value: periodStarted,
+                        activeThumbColor: white,
+                        activeTrackColor: white.withValues(alpha: 0.4),
+                        onChanged: (value) {
+                          setState(() {
+                            periodStarted = value;
+
+                            if (!value) {
+                              periodStartDate = null;
+                            }
+                          });
+                        },
+                      ),
+
+                      if (periodStarted) ...[
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                            'Period start date',
+                            style: TextStyle(color: white),
+                          ),
+                          subtitle: Text(
+                            periodStartDate == null
+                                ? 'Please select the date'
+                                : '${periodStartDate!.year}-'
+                                  '${periodStartDate!.month.toString().padLeft(2, '0')}-'
+                                  '${periodStartDate!.day.toString().padLeft(2, '0')}',
+                            style: const TextStyle(color: Color.fromARGB(255, 248, 247, 250)),
+                          ),
+                          trailing: const Icon(
+                            Icons.calendar_month,
+                            color: white,
+                          ),
+                          onTap: _selectPeriodStartDate,
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed:
+                                isSavingCycle ? null : _saveCycleData,
+                            child: Text(
+                              isSavingCycle
+                                  ? 'Saving...'
+                                  : 'Save Period Date',
+                              style: const TextStyle(fontSize: 16, color: Color.fromARGB(255, 27, 4, 129)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+
+                    const SizedBox(height: 25),
+
+                    // Continue Button
                     SizedBox(
                       width: double.infinity,
+                      height: 50,
                       child: ElevatedButton(
                         onPressed:
-                            isSavingCycle ? null : _saveCycleData,
+                            isSavingProfile ? null : _saveProfile,
                         child: Text(
-                          isSavingCycle
-                              ? 'Saving...'
-                              : 'Save Period Date',
+                          isSavingProfile ? 'Saving...' : 'Continue',
+                          style: const TextStyle(fontSize: 16, color: Color.fromARGB(255, 27, 4, 129)), 
                         ),
                       ),
                     ),
                   ],
-                ],
-
-                const SizedBox(height: 25),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed:
-                        isSavingProfile ? null : _saveProfile,
-                    child: Text(
-                      isSavingProfile ? 'Saving...' : 'Continue',
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),

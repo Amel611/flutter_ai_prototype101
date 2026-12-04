@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../widgets/rally_background.dart';
 class WorkoutHistoryScreen extends StatefulWidget {
   const WorkoutHistoryScreen({super.key});
 
@@ -423,9 +424,15 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   Widget build(BuildContext context) {
     final hasActiveSession = _activeSessionId != null;
 
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Workout History'),
+        backgroundColor: Colors.transparent,
+        title: const Text(
+          'Workout History',
+          style: TextStyle(color: Colors.white),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _loadWorkouts,
@@ -572,6 +579,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
             ),
 
@@ -593,6 +601,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

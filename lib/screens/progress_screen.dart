@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../widgets/rally_background.dart';
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
 
@@ -551,8 +552,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text('My Progress'),
         actions: [
           IconButton(
@@ -677,6 +681,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     ],
                   ),
                 ),
+    ),
     );
   }
 }

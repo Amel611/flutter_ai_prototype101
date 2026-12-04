@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../services/social_feed_service.dart';
 
+import '../widgets/rally_background.dart';
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key});
 
@@ -153,8 +154,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Widget build(BuildContext context) {
     final isPlan = _postType == 'plan';
 
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text('Create Post'),
       ),
       body: SafeArea(
@@ -309,6 +313,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

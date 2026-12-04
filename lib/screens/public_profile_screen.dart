@@ -4,6 +4,7 @@ import '../services/messaging_service.dart';
 import 'chat_screen.dart';
 import 'inbox_screen.dart';
 
+import '../widgets/rally_background.dart';
 class PublicProfileScreen extends StatefulWidget {
   final String userId;
 
@@ -832,8 +833,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text('Profile'),
         centerTitle: true,
       ),
@@ -867,6 +871,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ),
                 )
               : _buildProfile(_profile!),
+    ),
     );
   }
 }

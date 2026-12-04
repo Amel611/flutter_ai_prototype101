@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/auth_screen.dart';
+import 'screens/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,14 +23,14 @@ class WellnessAIApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Interactive Social Wellness App',
+      title: 'RALLY',
 
-      // Localization configuration
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+
       supportedLocales: const [
         Locale('en'),
         Locale('ar'),
@@ -43,9 +43,7 @@ class WellnessAIApp extends StatelessWidget {
         useMaterial3: true,
       ),
 
-      home: Supabase.instance.client.auth.currentSession == null
-          ? const AuthScreen()
-          : const WellnessHomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }

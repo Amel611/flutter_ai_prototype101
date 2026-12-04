@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../services/wellness_ai_service.dart';
 
+import '../widgets/rally_background.dart';
 class WellnessAITestScreen extends StatefulWidget {
   const WellnessAITestScreen({super.key});
 
@@ -150,8 +151,10 @@ class _WellnessAITestScreenState
     final theme = Theme.of(context);
     final primaryColor = theme.colorScheme.primary;
 
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Row(
           children: [
             Icon(Icons.favorite, color: Colors.pink),
@@ -254,6 +257,7 @@ class _WellnessAITestScreenState
           ),
         ],
       ),
+    ),
     );
   }
 

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../services/achievement_service.dart';
 
+import '../widgets/rally_background.dart';
 class AchievementsScreen extends StatefulWidget {
   const AchievementsScreen({super.key});
 
@@ -48,10 +49,16 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text('Achievements'),
         centerTitle: true,
+        titleTextStyle: const TextStyle( fontSize:20,
+          color: Colors.white,)
+          
       ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _screenData,
@@ -128,12 +135,13 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
                     Text(
                       '$unlockedCount / ${achievements.length} unlocked',
                       style: const TextStyle(
-                        color: Colors.grey,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -161,6 +169,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
           );
         },
       ),
+    ),
     );
   }
 
@@ -183,7 +192,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
               style: TextStyle(
                 fontSize: 12,
                 letterSpacing: 1.2,
-                color: Colors.grey,
+                color: Colors.black,
               ),
             ),
             const SizedBox(height: 10),
@@ -252,8 +261,8 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       elevation: isUnlocked ? 2 : 0,
       color: isUnlocked
-          ? Colors.green.withValues(alpha: 0.08)
-          : Colors.grey.withValues(alpha: 0.06),
+          ? const Color.fromARGB(255, 253, 253, 253)
+          : const Color.fromARGB(255, 253, 253, 253),
       child: ListTile(
         contentPadding: const EdgeInsets.all(12),
         leading: CircleAvatar(

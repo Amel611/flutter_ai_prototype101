@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'avatar_selection_screen.dart';
@@ -10,6 +11,7 @@ import 'wellness_ai_test_screen.dart';
 import 'social_feed_screen.dart';
 import '../widgets/daily_coach_card.dart';
 
+import '../widgets/rally_background.dart';
 // ==========================================
 // AUTHENTICATION SCREEN
 // ==========================================
@@ -156,166 +158,248 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+
       appBar: AppBar(
-        title: const Text('Wellness AI Account'),
+        title: const Text(
+          'RALLY',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 4,
+            fontSize: 22,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: Colors.white,
       ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.favorite,
-                    size: 64,
-                    color: Colors.pink,
-                  ),
 
-                  const SizedBox(height: 16),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // ==========================================
+          // RALLY GRADIENT BACKGROUND
+          // ==========================================
 
-                  Text(
-                    isLogin
-                        ? 'Welcome back'
-                        : 'Create your account',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme.headlineSmall,
-                  ),
+          Image.asset(
+            'lib/assets/images/rally_background.png',
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+          ),
 
-                  const SizedBox(height: 24),
+          // ==========================================
+          // LOGIN / SIGNUP CONTENT
+          // ==========================================
 
-                  // EMAIL
-                  TextFormField(
-                    controller: emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                    validator: (value) {
-                      if (value == null ||
-                          !value.contains('@') ||
-                          !value.contains('.')) {
-                        return 'Enter a valid email address';
-                      }
-                      return null;
-                    },
-                  ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 30,
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 20),
 
-                  const SizedBox(height: 16),
-
-                  // USERNAME - SIGNUP ONLY
-                  if (!isLogin) ...[
-                    TextFormField(
-                      controller: usernameController,
-                      textCapitalization: TextCapitalization.none,
-                      decoration: const InputDecoration(
-                        labelText: 'Username',
-                        hintText: 'e.g. amal_01',
-                        prefixText: '@',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.alternate_email),
+                      const Icon(
+                        Icons.favorite,
+                        size: 64,
+                        color: Colors.white,
                       ),
-                      validator: (value) {
-                        if (isLogin) return null;
 
-                        final username = value?.trim() ?? '';
+                      const SizedBox(height: 16),
 
-                        if (username.isEmpty) {
-                          return 'Please choose a username';
-                        }
-
-                        if (!RegExp(
-                          r'^[a-zA-Z0-9_]{3,20}$',
-                        ).hasMatch(username)) {
-                          return 'Use 3-20 letters, numbers or underscores';
-                        }
-
-                        return null;
-                      },
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Text(
-                      'Your username will be visible to other users in Community.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
+                      Text(
+                        isLogin
+                            ? 'Welcome back'
+                            : 'Create your account',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context)
+                            .textTheme.headlineSmall
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
-                    ),
 
-                    const SizedBox(height: 16),
-                  ],
+                      const SizedBox(height: 10),
 
-                  // PASSWORD
-                  TextFormField(
-                    controller: passwordController,
-                    obscureText: obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          obscurePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off,
+                      Text(
+                        isLogin
+                            ? 'Move together. Rise together.'
+                            : 'Start your RALLY journey today.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 14,
                         ),
-                        onPressed: () {
-                          setState(() {
-                            obscurePassword = !obscurePassword;
-                          });
+                      ),
+
+                      const SizedBox(height: 30),
+
+                      // EMAIL
+                      TextFormField(
+                        controller: emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.email_outlined),
+                          filled: true,
+                          fillColor: Colors.white,
+                        ),
+                        validator: (value) {
+                          if (value == null ||
+                              !value.contains('@') ||
+                              !value.contains('.')) {
+                            return 'Enter a valid email address';
+                          }
+                          return null;
                         },
                       ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.length < 6) {
-                        return 'Password must be at least 6 characters';
-                      }
-                      return null;
-                    },
-                  ),
 
-                  const SizedBox(height: 24),
+                      const SizedBox(height: 16),
 
-                  FilledButton(
-                    onPressed: isLoading ? null : _submit,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        isLoading
-                            ? 'Please wait...'
-                            : isLogin
-                                ? 'Log in'
-                                : 'Create Account',
-                      ),
-                    ),
-                  ),
+                      // USERNAME - SIGNUP ONLY
+                      if (!isLogin) ...[
+                        TextFormField(
+                          controller: usernameController,
+                          textCapitalization: TextCapitalization.none,
+                          decoration: const InputDecoration(
+                            labelText: 'Username',
+                            hintText: 'e.g. amal_01',
+                            prefixText: '@',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.alternate_email),
+                            filled: true,
+                            fillColor: Colors.white,
+                          ),
+                          validator: (value) {
+                            if (isLogin) return null;
 
-                  TextButton(
-                    onPressed: isLoading
-                        ? null
-                        : () {
-                            setState(() {
-                              isLogin = !isLogin;
-                            });
+                            final username = value?.trim() ?? '';
+
+                            if (username.isEmpty) {
+                              return 'Please choose a username';
+                            }
+
+                            if (!RegExp(
+                              r'^[a-zA-Z0-9_]{3,20}$',
+                            ).hasMatch(username)) {
+                              return 'Use 3-20 letters, numbers or underscores';
+                            }
+
+                            return null;
                           },
-                    child: Text(
-                      isLogin
-                          ? 'New here? Create an account'
-                          : 'Already registered? Log in',
-                    ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        Text(
+                          'Your username will be visible to other users in Community.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+                      ],
+
+                      // PASSWORD
+                      TextFormField(
+                        controller: passwordController,
+                        obscureText: obscurePassword,
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          border: const OutlineInputBorder(),
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          filled: true,
+                          fillColor: Colors.white,
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscurePassword
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                obscurePassword = !obscurePassword;
+                              });
+                            },
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.length < 6) {
+                            return 'Password must be at least 6 characters';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // LOGIN / CREATE ACCOUNT BUTTON
+                      FilledButton(
+                        onPressed: isLoading ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF321080),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 16,
+                          ),
+                        ),
+                        child: Text(
+                          isLoading
+                              ? 'Please wait...'
+                              : isLogin
+                                  ? 'Log in'
+                                  : 'Create Account',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // SWITCH BETWEEN LOGIN AND SIGNUP
+                      TextButton(
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                setState(() {
+                                  isLogin = !isLogin;
+                                });
+                              },
+                        child: Text(
+                          isLogin
+                              ? 'New here? Create an account'
+                              : 'Already registered? Log in',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -437,9 +521,16 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser;
 
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Wellness AI'),
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        title: const Text('Let your adventure begin!',
+         style: TextStyle(color: Colors.white),
+         ),
+       
         actions: [
           IconButton(
             tooltip: 'Log out',
@@ -457,9 +548,10 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
               const SizedBox(height: 12),
 
               const Text(
-                'Welcome to Wellness AI',
+                'Welcome to Rally',
                 style: TextStyle(
                   fontSize: 26,
+                  color: Colors.white,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -470,7 +562,7 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
                 user?.email ?? 'Welcome back!',
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.grey.shade600,
+                  color: Colors.white,
                 ),
               ),
 
@@ -486,6 +578,7 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
               const Text(
                 'Your Wellness Dashboard',
                 style: TextStyle(
+                  color: Colors.white,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -598,7 +691,7 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
                   'Your wellness journey starts here.',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -606,9 +699,11 @@ class _WellnessHomeScreenState extends State<WellnessHomeScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
+
 // ==========================================
 // REUSABLE DASHBOARD CARD
 // ==========================================
@@ -735,7 +830,8 @@ class _CompanionCardState extends State<_CompanionCard> {
       });
     }
   }
-    // ==========================================
+
+  // ==========================================
   // AVATAR IMAGE PATHS
   // ==========================================
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/messaging_service.dart';
 import 'chat_screen.dart';
 
+import '../widgets/rally_background.dart';
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
 
@@ -426,10 +427,11 @@ class _InboxScreenState extends State<InboxScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _background,
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         foregroundColor: _darkBlue,
         elevation: 0,
         title: const Text(
@@ -472,6 +474,7 @@ class _InboxScreenState extends State<InboxScreen>
         ),
       ),
       body: _buildBody(),
+    ),
     );
   }
 

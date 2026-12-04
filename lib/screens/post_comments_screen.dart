@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/social_feed_service.dart';
 
+import '../widgets/rally_background.dart';
 class PostCommentsScreen extends StatefulWidget {
   final String postId;
 
@@ -103,8 +104,11 @@ class _PostCommentsScreenState extends State<PostCommentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text('Comments'),
       ),
       body: Column(
@@ -291,6 +295,7 @@ class _PostCommentsScreenState extends State<PostCommentsScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }

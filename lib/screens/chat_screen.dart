@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/messaging_service.dart';
 
+import '../widgets/rally_background.dart';
 class ChatScreen extends StatefulWidget {
   final Map<String, dynamic> conversation;
 
@@ -326,10 +327,11 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FBFD),
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         foregroundColor: const Color(0xFF426B88),
         elevation: 0,
         titleSpacing: 0,
@@ -402,6 +404,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 

@@ -8,6 +8,7 @@ import 'post_comments_screen.dart';
 import 'inbox_screen.dart';
 import 'public_profile_screen.dart';
 
+import '../widgets/rally_background.dart';
 class SocialFeedScreen extends StatefulWidget {
   const SocialFeedScreen({super.key});
 
@@ -299,8 +300,11 @@ Shared from our Wellness Community app.
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text('Community'),
         centerTitle: false,
         actions: [
@@ -437,6 +441,7 @@ Shared from our Wellness Community app.
           ),
         ],
       ),
+    ),
     );
   }
 

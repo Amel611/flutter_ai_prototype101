@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../services/avatar_service.dart';
 
+import '../widgets/rally_background.dart';
 class AvatarSelectionScreen extends StatefulWidget {
   const AvatarSelectionScreen({super.key});
 
@@ -114,9 +115,15 @@ class _AvatarSelectionScreenState
   Widget build(BuildContext context) {
     final hasAvatar = existingAvatar != null;
 
-    return Scaffold(
+    return RallyBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Choose Your Companion'),
+        backgroundColor: Colors.transparent,
+        title: const Text(
+          'Choose Your Companion',
+          style: TextStyle(color: Colors.white),
+        ),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -131,6 +138,7 @@ class _AvatarSelectionScreenState
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -142,7 +150,7 @@ class _AvatarSelectionScreenState
                               'Choose wisely — its evolution is a surprise!',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.grey.shade600,
+                        color: const Color.fromARGB(255, 255, 255, 255),
                         fontSize: 14,
                       ),
                     ),
@@ -181,15 +189,16 @@ class _AvatarSelectionScreenState
                                     ? Theme.of(context)
                                         .colorScheme
                                         .primary
-                                    : Colors.grey.shade300,
+                                    : Colors.white,
                                 width: isSelected ? 3 : 1,
                               ),
                               color: isSelected
-                                  ? Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: 0.08)
-                                  : Theme.of(context)
+                                  ? const Color.fromARGB(255, 255, 255, 255)
+                                      
+                                    
+                                  : hasAvatar
+                                    ? Colors.white
+                                    : Theme.of(context)
                                       .colorScheme
                                       .surface,
                             ),
@@ -230,11 +239,9 @@ class _AvatarSelectionScreenState
                                 if (isSelected)
                                   Icon(
                                     Icons.check_circle,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
+                                    color: const Color.fromARGB(164, 17, 226, 24),                                        
                                   ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 8), 
                               ],
                             ),
                           ),
@@ -274,13 +281,15 @@ class _AvatarSelectionScreenState
                         padding: EdgeInsets.all(12),
                         child: Text(
                           'Your companion selection is permanent.',
-                          textAlign: TextAlign.center,
+                          textAlign: TextAlign.center, style: TextStyle(
+                            color: Colors.white,)
                         ),
                       ),
                   ],
                 ),
               ),
       ),
+    ),
     );
   }
 }
