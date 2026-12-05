@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../widgets/rally_background.dart';
+
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
 
@@ -38,6 +39,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
     'Sun',
   ];
 
+  static const List<String> _cardioTypes = [
+    'cycling',
+    'running',
+    'swimming',
+    'walking',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +65,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
       return;
     }
 
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
       // Load or create the current weekly goal.
       final weeklyGoalData = await _supabase.rpc(
@@ -65,11 +78,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
       debugPrint('Weekly Goal RPC Result: $weeklyGoalData');
 
-      // Load workout history.
+      // Load complete workout details, including cardio information.
       final data = await _supabase
           .from('workout_history')
           .select(
-            'exercise, sets, reps, weight, duration_minutes, completed_at',
+            'exercise, activity_type, distance_km, sets, reps, weight, duration_minutes, completed_at',
           )
           .eq('user_id', user.id)
           .order('completed_at', ascending: false);
@@ -201,6 +214,50 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final year = local.year;
 
     return '$day/$month/$year';
+  }
+
+  // IDENTIFY CARDIO ACTIVITIES.
+
+  bool _isCardioWorkout(Map<String, dynamic> workout) {
+    final type = workout['activity_type']
+        ?.toString()
+        .toLowerCase();
+
+    if (type != null && _cardioTypes.contains(type)) {
+      return true;
+    }
+
+    // Support older records without activity_type.
+    final exercise = workout['exercise']
+        ?.toString()
+        .trim()
+        .toLowerCase();
+
+    return exercise != null && _cardioTypes.contains(exercise);
+  }
+
+  // ACTIVITY ICONS.
+
+  IconData _workoutIcon(Map<String, dynamic> workout) {
+    final type = (workout['activity_type'] ??
+            workout['exercise'] ??
+            'exercising')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    switch (type) {
+      case 'cycling':
+        return Icons.directions_bike;
+      case 'running':
+        return Icons.directions_run;
+      case 'swimming':
+        return Icons.pool;
+      case 'walking':
+        return Icons.directions_walk;
+      default:
+        return Icons.fitness_center;
+    }
   }
 
   Widget _metricCard({
@@ -525,19 +582,51 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     return Column(
       children: recent.map((workout) {
+        final isCardio = _isCardioWorkout(workout);
+
+        final duration =
+            workout['duration_minutes']?.toString() ?? '—';
+
+        final date = _formatDate(workout['completed_at']);
+
+        final String details;
+
+        if (isCardio) {
+          final distance = workout['distance_km'];
+
+          details = [
+            if (distance != null) 'Distance: $distance km',
+            'Duration: $duration minutes',
+            date,
+          ].join('\n');
+        } else {
+          final sets = workout['sets']?.toString() ?? '—';
+          final reps = workout['reps']?.toString() ?? '—';
+          final weight = workout['weight'];
+
+          details = [
+            '$sets sets × $reps reps',
+            if (weight != null) 'Weight: $weight kg',
+            'Duration: $duration minutes',
+            date,
+          ].join('\n');
+        }
+
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
           child: ListTile(
-            leading: const CircleAvatar(
-              child: Icon(Icons.fitness_center),
+            leading: CircleAvatar(
+              child: Icon(_workoutIcon(workout)),
             ),
             title: Text(
               workout['exercise']?.toString() ?? 'Exercise',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+              ),
             ),
             subtitle: Text(
-              '${workout['sets']} sets × ${workout['reps']} reps'
-              '\n${workout['duration_minutes']} minutes'
-              '\n${_formatDate(workout['completed_at'])}',
+              details,
+              maxLines: 4,
             ),
             isThreeLine: true,
           ),
@@ -554,134 +643,135 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Widget build(BuildContext context) {
     return RallyBackground(
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('My Progress'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh progress',
-            onPressed: _isLoading ? null : _loadProgress,
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(),
-            )
-          : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          size: 48,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: _loadProgress,
-                          child: const Text('Try Again'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadProgress,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      const Text(
-                        'Your Fitness Journey',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Track your activity and stay consistent.',
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Summary metrics
-                      GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        childAspectRatio: 1.15,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          title: const Text('My Progress', style: TextStyle(color: Colors.white)),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.white),
+              tooltip: 'Refresh progress',
+              onPressed: _isLoading ? null : _loadProgress,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(),
+              )
+            : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          _metricCard(
-                            title: 'Total Workouts',
-                            value: _totalWorkouts.toString(),
-                            subtitle: 'All recorded workouts',
-                            icon: Icons.fitness_center,
-                            color: Colors.purple,
+                          const Icon(
+                            Icons.error_outline,
+                            size: 48,
                           ),
-                          _metricCard(
-                            title: 'Workout Duration',
-                            value: '$_totalMinutes min',
-                            subtitle: 'Total recorded minutes',
-                            icon: Icons.timer_outlined,
-                            color: Colors.teal,
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
                           ),
-                          _metricCard(
-                            title: 'Active Days',
-                            value: '$_activeDays',
-                            subtitle: 'In the last 7 days',
-                            icon: Icons.calendar_today,
-                            color: Colors.orange,
-                          ),
-                          _metricCard(
-                            title: 'This Week',
-                            value: '${_weeklyActivity.reduce((a, b) => a + b)}',
-                            subtitle: 'Recorded workouts',
-                            icon: Icons.trending_up,
-                            color: Colors.blue,
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: _loadProgress,
+                            child: const Text('Try Again'),
                           ),
                         ],
                       ),
-
-                      const SizedBox(height: 16),
-
-                      // Weekly Activity
-                      _weeklyChart(),
-
-                      const SizedBox(height: 16),
-
-                      // Weekly Goal
-                      _weeklyGoalCard(),
-
-                      const SizedBox(height: 24),
-
-                      // Recent Workouts
-                      const Text(
-                        'Recent Workouts',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadProgress,
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        const Text(
+                          'Your Fitness Journey',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Track your activity and stay consistent.',
+                          style: TextStyle(
+                            color: const Color.fromARGB(255, 250, 246, 246),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
 
-                      const SizedBox(height: 12),
+                        // Summary metrics
+                        GridView.count(
+                          crossAxisCount: 2,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          childAspectRatio: 1.15,
+                          children: [
+                            _metricCard(
+                              title: 'Total Workouts',
+                              value: _totalWorkouts.toString(),
+                              subtitle: 'All recorded workouts',
+                              icon: Icons.fitness_center,
+                              color: Colors.purple,
+                            ),
+                            _metricCard(
+                              title: 'Workout Duration',
+                              value: '$_totalMinutes min',
+                              subtitle: 'Total recorded minutes',
+                              icon: Icons.timer_outlined,
+                              color: Colors.teal,
+                            ),
+                            _metricCard(
+                              title: 'Active Days',
+                              value: '$_activeDays',
+                              subtitle: 'In the last 7 days',
+                              icon: Icons.calendar_today,
+                              color: Colors.orange,
+                            ),
+                            _metricCard(
+                              title: 'This Week',
+                              value: '${_weeklyActivity.reduce((a, b) => a + b)}',
+                              subtitle: 'Recorded workouts',
+                              icon: Icons.trending_up,
+                              color: Colors.blue,
+                            ),
+                          ],
+                        ),
 
-                      _recentWorkouts(),
-                    ],
+                        const SizedBox(height: 16),
+
+                        // Weekly Activity
+                        _weeklyChart(),
+
+                        const SizedBox(height: 16),
+
+                        // Weekly Goal
+                        _weeklyGoalCard(),
+
+                        const SizedBox(height: 24),
+
+                        // Recent Workouts
+                        const Text(
+                          'Recent Workouts',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _recentWorkouts(),
+                      ],
+                    ),
                   ),
-                ),
-    ),
+      ),
     );
   }
 }

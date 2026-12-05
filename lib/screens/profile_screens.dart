@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -25,6 +24,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? selectedGoal;
   String? selectedActivityLevel;
   String? selectedDietaryPreference;
+
+  static const List<String> availableActivities = [
+    'cycling',
+    'running',
+    'swimming',
+    'walking',
+    'exercising',
+  ];
+
+  final Set<String> selectedActivities = {'exercising'};
 
   bool periodStarted = false;
   DateTime? periodStartDate;
@@ -121,7 +130,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final result = await Supabase.instance.client
           .from('profiles')
           .select(
-            'full_name, dob, height, weight, health_background, gender, bmi',
+            'full_name, dob, height, weight, health_background, gender, bmi, preferred_activities',
           )
           .eq('id', user.id)
           .maybeSingle();
@@ -136,7 +145,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         healthBackgroundController.text =
             result['health_background']?.toString() ?? '';
 
+        final savedActivities = result['preferred_activities'];
+
+        if (savedActivities is List) {
+          selectedActivities
+            ..clear()
+            ..addAll(
+              savedActivities
+                  .map((item) => item.toString())
+                  .where(availableActivities.contains),
+            );
+        }
+
         final savedGender = result['gender']?.toString();
+
         if (savedGender == 'Male' || savedGender == 'Female') {
           selectedGender = savedGender;
         }
@@ -355,11 +377,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         height <= 0 ||
         weight <= 0 ||
         selectedGoal == null ||
-        selectedActivityLevel == null) {
+        selectedActivityLevel == null ||
+        selectedActivities.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Please complete all required fields with valid values.',
+            'Please complete all required fields and select at least one activity.',
           ),
         ),
       );
@@ -394,6 +417,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'health_background': healthBackgroundController.text.trim(),
         'goal_type': selectedGoal,
         'fitness_level': selectedActivityLevel,
+        'preferred_activities': availableActivities
+            .where(selectedActivities.contains)
+            .toList(),
       };
 
       // Save latest wellness profile information.
@@ -739,6 +765,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 16),
 
+                    // Preferred Activities
+                    const Text(
+                      'What activities would you like to focus on?',
+                      style: TextStyle(
+                        color: Color.fromARGB(255, 255, 255, 255),
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Select all that interest you. Wellness AI will use these preferences when creating your daily plans.',
+                      style: TextStyle(color: white),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: availableActivities.map((activity) {
+                        final selected =
+                            selectedActivities.contains(activity);
+
+                        return FilterChip(
+                          label: Text(
+                            activity[0].toUpperCase() +
+                                activity.substring(1),
+                            style: TextStyle(
+                              color: selected ? const Color.fromARGB(255, 161, 15, 167) : white,
+                            ),
+                          ),
+                          selected: selected,
+                          checkmarkColor: const Color.fromARGB(255, 125, 37, 167),
+                          selectedColor: white,
+                          backgroundColor: Colors.transparent,
+                          side: const BorderSide(color: Color.fromARGB(255, 55, 52, 196)),
+                          onSelected: (value) {
+                            setState(() {
+                              if (value) {
+                                selectedActivities.add(activity);
+                              } else {
+                                selectedActivities.remove(activity);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+
                     // Fitness Goal
                     DropdownButtonFormField<String>(
                       initialValue: selectedGoal,
@@ -959,7 +1034,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 : '${periodStartDate!.year}-'
                                   '${periodStartDate!.month.toString().padLeft(2, '0')}-'
                                   '${periodStartDate!.day.toString().padLeft(2, '0')}',
-                            style: const TextStyle(color: Color.fromARGB(255, 248, 247, 250)),
+                            style: const TextStyle(
+                              color: Color.fromARGB(255, 248, 247, 250),
+                            ),
                           ),
                           trailing: const Icon(
                             Icons.calendar_month,
@@ -976,7 +1053,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               isSavingCycle
                                   ? 'Saving...'
                                   : 'Save Period Date',
-                              style: const TextStyle(fontSize: 16, color: Color.fromARGB(255, 27, 4, 129)),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Color.fromARGB(255, 27, 4, 129),
+                              ),
                             ),
                           ),
                         ),
@@ -994,7 +1074,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             isSavingProfile ? null : _saveProfile,
                         child: Text(
                           isSavingProfile ? 'Saving...' : 'Continue',
-                          style: const TextStyle(fontSize: 16, color: Color.fromARGB(255, 27, 4, 129)), 
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Color.fromARGB(255, 27, 4, 129),
+                          ),
                         ),
                       ),
                     ),

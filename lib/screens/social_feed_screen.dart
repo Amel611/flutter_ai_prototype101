@@ -305,17 +305,17 @@ Shared from our Wellness Community app.
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('Community'),
+        title: const Text('Community', style: TextStyle(color: Colors.white)),
         centerTitle: false,
         actions: [
           IconButton(
             onPressed: _openInbox,
-            icon: const Icon(Icons.mail_outline),
+            icon: const Icon(Icons.mail_outline, color: Colors.white),
             tooltip: 'Inbox',
           ),
           IconButton(
             onPressed: _openCreatePost,
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(Icons.add_circle_outline, color: Colors.white),
             tooltip: 'Create post',
           ),
         ],
@@ -343,7 +343,8 @@ Shared from our Wellness Community app.
               decoration: InputDecoration(
                 hintText:
                     'Search activities, thoughts, or users...',
-                prefixIcon: const Icon(Icons.search),
+                hintStyle: const TextStyle(color: Colors.white),
+                prefixIcon: const Icon(Icons.search ,color: Colors.white),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),
@@ -466,7 +467,7 @@ Shared from our Wellness Community app.
           decoration: BoxDecoration(
             color: isSelected
                 ? Theme.of(context).colorScheme.primary
-                : Colors.grey.withValues(alpha: 0.12),
+                : const Color.fromARGB(255, 255, 255, 255),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(

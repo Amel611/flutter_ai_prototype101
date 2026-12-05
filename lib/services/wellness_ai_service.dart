@@ -70,7 +70,6 @@ class WellnessAIService {
       }
     }
 
-    // Fallback: use the beginning of the plan.
     return planContent.length > 500
         ? planContent.substring(0, 500)
         : planContent;
@@ -188,6 +187,55 @@ class WellnessAIService {
     return "${plan.substring(0, maxCharacters)}\n[Plan shortened for context]";
   }
 
+  // Format the user's selected activity preferences.
+  String _formatPreferredActivities(dynamic activities) {
+    if (activities is! List || activities.isEmpty) {
+      return 'The user has not selected activity preferences yet. '
+          'Recommend suitable activities based on their profile and goals.';
+    }
+
+    return activities
+        .map((activity) => activity.toString())
+        .join(', ');
+  }
+
+  // Build context using the actual activity type.
+  String _formatWorkoutContext(List<dynamic> workouts) {
+    if (workouts.isEmpty) {
+      return 'No completed workouts have been recorded.';
+    }
+
+    return workouts.map((workout) {
+      final activityType =
+          (workout['activity_type'] ?? 'exercising').toString();
+
+      final duration = workout['duration_minutes'] ?? 'Not recorded';
+      final completedAt = workout['completed_at'] ?? 'Unknown date';
+
+      if (activityType == 'cycling' ||
+          activityType == 'running' ||
+          activityType == 'swimming' ||
+          activityType == 'walking') {
+        return '''
+Activity: ${activityType.toUpperCase()}
+Distance: ${workout['distance_km'] ?? 'Not recorded'} km
+Duration: $duration minutes
+Completed: $completedAt
+''';
+      }
+
+      return '''
+Activity type: Exercising
+Exercise: ${workout['exercise'] ?? 'Not recorded'}
+Sets: ${workout['sets'] ?? 'Not recorded'}
+Reps: ${workout['reps'] ?? 'Not recorded'}
+Weight: ${workout['weight'] ?? 'Not recorded'} kg
+Duration: $duration minutes
+Completed: $completedAt
+''';
+    }).join('\n---\n');
+  }
+
   Future<String> getDailyCoachRecommendation({
     bool forceRefresh = false,
   }) async {
@@ -216,6 +264,24 @@ class WellnessAIService {
       }
     }
 
+    // Retrieve the user's profile and activity preferences.
+    final profile = await _supabase
+        .from('profiles')
+        .select('preferred_activities, fitness_level, goal_type')
+        .eq('id', user.id)
+        .maybeSingle();
+
+    final preferredActivities = profile?['preferred_activities'];
+
+    final preferredActivityContext =
+        _formatPreferredActivities(preferredActivities);
+
+    final fitnessLevel =
+        profile?['fitness_level'] ?? 'Not specified';
+
+    final fitnessGoal =
+        profile?['goal_type'] ?? 'Not specified';
+
     // Retrieve recent AI-generated plans for workout variety.
     final recentPlans = await _supabase
         .from('daily_plans')
@@ -224,30 +290,19 @@ class WellnessAIService {
         .order('plan_date', ascending: false)
         .limit(7);
 
-    // Retrieve actual completed workouts for recovery
-    // and personalization.
+    // Retrieve actual completed workouts.
     final recentWorkouts = await _supabase
         .from('workout_history')
         .select(
-          'exercise, sets, reps, weight, duration_minutes, completed_at',
+          'exercise, activity_type, distance_km, sets, reps, weight, duration_minutes, completed_at',
         )
         .eq('user_id', user.id)
         .order('completed_at', ascending: false)
         .limit(14);
 
-    // Build a readable summary of actual completed workouts.
-    final recentWorkoutContext = recentWorkouts.isEmpty
-        ? 'No completed workouts have been recorded.'
-        : recentWorkouts.map((workout) {
-            return '''
-Exercise: ${workout['exercise']}
-Sets: ${workout['sets']}
-Reps: ${workout['reps']}
-Weight: ${workout['weight']} kg
-Duration: ${workout['duration_minutes']} minutes
-Completed: ${workout['completed_at']}
-''';
-          }).join('\n---\n');
+    // Build activity-specific workout context.
+    final recentWorkoutContext =
+        _formatWorkoutContext(recentWorkouts);
 
     // Select today's preferred focus.
     final selectedFocus = _selectWorkoutFocus(recentPlans);
@@ -273,6 +328,9 @@ ${_trimPlan(planContent)}
             recentPlans.first['plan_content'].toString(),
           );
 
+    debugPrint('Daily Coach: Preferred activities = $preferredActivityContext');
+    debugPrint('Daily Coach: Fitness level = $fitnessLevel');
+    debugPrint('Daily Coach: Fitness goal = $fitnessGoal');
     debugPrint('Daily Coach: Last focus = $lastFocus');
     debugPrint('Daily Coach: Selected focus = $selectedFocus');
     debugPrint(
@@ -286,14 +344,14 @@ ${_trimPlan(planContent)}
       '''
 You are my friendly, motivating, and personalized AI wellness coach 💜
 
-Create my personalized Daily Wellness Coach plan for today using my saved app data, including:
-- Profile and fitness goal
-- Activity level and fitness level
-- Health background
-- Recent workout history
-- Progress records
-- Achievements and XP
-- Menstrual cycle information, if available and relevant
+Create my personalized Daily Wellness Coach plan for today using my saved app data.
+
+USER FITNESS INFORMATION:
+Fitness goal: $fitnessGoal
+Fitness level: $fitnessLevel
+
+USER'S PREFERRED ACTIVITIES:
+$preferredActivityContext
 
 RECENT AI DAILY PLANS:
 $recentPlanContext
@@ -307,19 +365,28 @@ $selectedFocus
 PREVIOUS PLAN FOCUS:
 $lastFocus
 
+ACTIVITY PREFERENCE RULES:
+- Prioritize activities the user explicitly selected.
+- The user may select cycling, running, swimming, walking, exercising, or a combination.
+- Do not recommend an unselected activity as the main workout when selected activities are available.
+- If the user selected only one activity, prioritize that activity while varying duration, distance, intensity, and structure appropriately.
+- If the user selected multiple activities, create meaningful variety between those activities.
+- Do not assume the user owns equipment or has access to a swimming pool, gym, or other facility unless known.
+- Do not force strength training when the user has not selected exercising.
+- Do not force cardio activities the user has not selected.
+- Recovery, safety, health background, and fitness level take priority over preferences when necessary.
+
 FOCUS SELECTION RULES:
-- Prioritize today's selected focus.
-- Build the actual workout around this focus.
-- Exercises and workout structure must clearly match the selected focus.
+- Prioritize today's selected focus while respecting the user's activity preferences.
+- Build the actual workout around the chosen activity and focus.
 - Do not merely change the title while keeping the same workout.
 - Avoid unnecessarily repeating recent exercises and workout structures.
 - Consider the user's actual completed workouts, not only AI-generated plans.
-- Use completion dates to consider how recently each exercise was performed.
+- Use completion dates to consider how recently each activity was performed.
 - Avoid unnecessarily training the same muscle groups on consecutive days.
 - Consider recovery time, workout frequency, and training intensity.
 - Do not assume that a workout was completed just because it appeared in an AI-generated plan.
-- If this focus is inappropriate due to health background, symptoms, recovery,
-  fitness level, or recent workout history, choose a safer alternative.
+- If the selected focus is inappropriate due to health background, symptoms, recovery, or fitness level, choose a safer alternative.
 - Explain briefly in "Why This Workout?" if you change the focus.
 - Safety, personalization, and recovery are more important than forced variety.
 
@@ -333,17 +400,23 @@ Follow this exact structure:
 Give me one motivating sentence about today's goal.
 
 ## 🏋️ Today's Workout
-Create a practical workout appropriate for my level and goal.
+Create a practical workout appropriate for my level, preferences, and goal.
 
-For each exercise include:
+For cardio activities include:
+- Activity type
+- Target duration
+- Suggested distance or distance range when appropriate
+- Intensity or pace guidance
+- Warm-up and cool-down
+
+For exercising include:
 - Exercise name
 - Sets and repetitions OR duration
 - Rest time
-
-Include a short warm-up and cool-down.
+- Warm-up and cool-down
 
 ## 🧠 Why This Workout?
-Explain briefly how this plan fits my fitness goal, recent workouts, progress, and recent AI plans.
+Explain briefly how this plan fits my selected activities, fitness goal, recent workouts, and recent AI plans.
 Explain if a different focus was chosen for recovery or safety.
 
 ## 🥗 Wellness Tip
@@ -369,12 +442,18 @@ Use Markdown headings, bold text, and bullet points correctly.
 
     debugPrint('Daily Coach: Initial plan generated successfully.');
 
-    // AI review: check repetition and respect the selected focus.
-    debugPrint('Daily Coach: Starting review request...');
+    // Review the plan, but preserve the initial plan if review fails.
+    String finalPlan = initialPlan;
 
-    final reviewedPlan = await sendMessage(
-      '''
+    try {
+      debugPrint('Daily Coach: Starting review request...');
+
+      final reviewedPlan = await sendMessage(
+        '''
 You are reviewing a newly generated personalized wellness workout.
+
+USER'S PREFERRED ACTIVITIES:
+$preferredActivityContext
 
 TODAY'S SELECTED FOCUS:
 $selectedFocus
@@ -392,17 +471,16 @@ NEW CANDIDATE PLAN:
 $initialPlan
 
 REVIEW REQUIREMENTS:
+- Check whether the candidate respects the user's selected activity preferences.
 - Check whether the candidate follows today's selected focus.
-- Check whether exercises are unnecessarily repeated from recent plans.
+- Check whether exercises or activities are unnecessarily repeated from recent plans.
 - Check whether the workout structure is too similar to recent plans.
 - Compare the candidate with the user's actual completed workouts.
-- Check whether the candidate repeats exercises or muscle groups
-  that may need more recovery.
-- If the candidate ignores the selected focus or is too repetitive,
-  revise it to provide meaningful variety.
-- The focus must affect the actual exercises and structure, not just the title.
-- Do not force a focus that is inappropriate for the user's recovery,
-  health background, symptoms, fitness level, or workout history.
+- Check whether the candidate repeats exercises or muscle groups that may need more recovery.
+- If the candidate ignores the selected activities or is too repetitive, revise it to provide meaningful variety.
+- The focus must affect the actual workout, not just the title.
+- Do not force activities the user has not selected when preferred activities are available.
+- Do not force a focus that is inappropriate for recovery, health background, symptoms, or fitness level.
 - Keep safety and personalization more important than variety.
 - Do not invent health, cycle, symptoms, equipment, or workout completion data.
 - Do not treat AI-generated recommendations as completed workouts.
@@ -422,25 +500,35 @@ Preserve this exact structure:
 
 Keep it mobile-friendly, concise, and readable.
 ''',
-    );
+      );
 
-    debugPrint('Daily Coach: Review completed successfully.');
+      if (reviewedPlan.trim().isNotEmpty) {
+        finalPlan = reviewedPlan;
+      }
 
-    // Save or update today's plan in Supabase.
+      debugPrint('Daily Coach: Review completed successfully.');
+    } catch (error) {
+      debugPrint(
+        'Daily Coach: Review failed. '
+        'Using initial plan instead: $error',
+      );
+    }
+
+    // Save the final plan in Supabase.
     debugPrint('Daily Coach: Saving final plan to Supabase...');
 
     await _supabase.from('daily_plans').upsert(
       {
         'user_id': user.id,
         'plan_date': today,
-        'plan_content': reviewedPlan,
+        'plan_content': finalPlan,
       },
       onConflict: 'user_id,plan_date',
     );
 
     debugPrint('Daily Coach: Plan saved successfully.');
 
-    return reviewedPlan;
+    return finalPlan;
   }
 
   // Load today's saved plan.

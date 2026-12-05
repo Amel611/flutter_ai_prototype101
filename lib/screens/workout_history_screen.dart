@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../widgets/rally_background.dart';
+
 class WorkoutHistoryScreen extends StatefulWidget {
   const WorkoutHistoryScreen({super.key});
 
@@ -20,6 +21,19 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   final _repsController = TextEditingController();
   final _weightController = TextEditingController();
   final _durationController = TextEditingController();
+  final _distanceController = TextEditingController();
+
+  static const List<String> _activityTypes = [
+    'cycling',
+    'running',
+    'swimming',
+    'walking',
+    'exercising',
+  ];
+
+  String _selectedActivityType = 'exercising';
+
+  bool get _isCardio => _selectedActivityType != 'exercising';
 
   List<Map<String, dynamic>> _workouts = [];
 
@@ -44,6 +58,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     _repsController.dispose();
     _weightController.dispose();
     _durationController.dispose();
+    _distanceController.dispose();
     super.dispose();
   }
 
@@ -91,7 +106,9 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     final user = _supabase.auth.currentUser;
 
     debugPrint('User ID: ${_supabase.auth.currentUser?.id}');
-    debugPrint('Session exists: ${_supabase.auth.currentSession != null}');
+    debugPrint(
+      'Session exists: ${_supabase.auth.currentSession != null}',
+    );
 
     if (user == null) {
       _showMessage('Please sign in before starting a workout.');
@@ -132,7 +149,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     }
   }
 
-  // SAVE AN EXERCISE TO THE CURRENT SESSION
+  // SAVE AN ACTIVITY TO THE CURRENT SESSION
 
   Future<void> _saveWorkout() async {
     if (!_formKey.currentState!.validate()) return;
@@ -157,22 +174,50 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     try {
       final completedAt = DateTime.now().toUtc();
 
-      await _supabase.from('workout_history').insert({
+      final workoutData = <String, dynamic>{
         'user_id': user.id,
         'session_id': sessionId,
-        'exercise': _exerciseController.text.trim(),
-        'sets': int.parse(_setsController.text.trim()),
-        'reps': int.parse(_repsController.text.trim()),
-        'weight': int.parse(_weightController.text.trim()),
-        'duration_minutes': int.parse(_durationController.text.trim()),
+        'activity_type': _selectedActivityType,
+        'exercise': _isCardio
+            ? _selectedActivityType[0].toUpperCase() +
+                _selectedActivityType.substring(1)
+            : _exerciseController.text.trim(),
+
+        // The existing composite primary key requires exercise to be
+        // non-null, and sets is NOT NULL. Zero is used internally
+        // for cardio only.
+        'sets': _isCardio
+            ? 0
+            : int.parse(_setsController.text.trim()),
+
+        'reps': _isCardio
+            ? null
+            : int.parse(_repsController.text.trim()),
+
+        'weight': _isCardio
+            ? null
+            : int.parse(_weightController.text.trim()),
+
+        'duration_minutes':
+            int.parse(_durationController.text.trim()),
+
+        'distance_km': _isCardio
+            ? double.parse(_distanceController.text.trim())
+            : null,
+
         'completed_at': completedAt.toIso8601String(),
-      });
+      };
+
+      await _supabase
+          .from('workout_history')
+          .insert(workoutData);
 
       _exerciseController.clear();
       _setsController.clear();
       _repsController.clear();
       _weightController.clear();
       _durationController.clear();
+      _distanceController.clear();
 
       if (!mounted) return;
 
@@ -184,7 +229,9 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
       if (!mounted) return;
 
-      _showMessage('Exercise added to workout session!');
+      _showMessage(
+        '${_isCardio ? 'Activity' : 'Exercise'} added to workout session!',
+      );
     } catch (error) {
       if (!mounted) return;
 
@@ -223,7 +270,8 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
           .from('workout_sessions')
           .update({
             'status': 'completed',
-            'completed_at': DateTime.now().toUtc().toIso8601String(),
+            'completed_at':
+                DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', sessionId)
           .eq('user_id', user.id);
@@ -296,7 +344,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
     final period = localDate.hour >= 12 ? 'PM' : 'AM';
 
-    return "$day/$month/$year • $hour:$minute $period";
+    return '$day/$month/$year • $hour:$minute $period';
   }
 
   // SHOW MESSAGES
@@ -336,29 +384,66 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     );
   }
 
+  // DISTANCE INPUT FIELD
+
+  Widget _distanceField() {
+    return TextFormField(
+      controller: _distanceController,
+      enabled: _activeSessionId != null && !_isSaving,
+      keyboardType:
+          const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'Distance (km)',
+        border: OutlineInputBorder(),
+      ),
+      validator: (value) {
+        if (!_isCardio) return null;
+
+        final distance = double.tryParse(value?.trim() ?? '');
+
+        if (distance == null || distance <= 0) {
+          return 'Enter a valid distance';
+        }
+
+        return null;
+      },
+    );
+  }
+
   // WORKOUT CARD
 
   Widget _workoutCard(Map<String, dynamic> workout) {
     final dateLabel = _formatCompletedAt(workout['completed_at']);
 
+    final type =
+        (workout['activity_type'] ?? 'exercising').toString();
+
+    final isCardio = type != 'exercising';
+
+    final details = isCardio
+        ? 'Distance: ${workout['distance_km'] ?? '—'} km'
+            '\nDuration: ${workout['duration_minutes'] ?? '—'} min'
+            '\nCompleted: $dateLabel'
+        : '${workout['sets']} sets × ${workout['reps']} reps'
+            '\nWeight: ${workout['weight']} kg'
+            ' • Duration: ${workout['duration_minutes']} min'
+            '\nCompleted: $dateLabel';
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        leading: const CircleAvatar(
-          child: Icon(Icons.fitness_center),
+        leading: CircleAvatar(
+          child: Icon(
+            isCardio
+                ? Icons.directions_run
+                : Icons.fitness_center,
+          ),
         ),
         title: Text(
           workout['exercise']?.toString() ?? 'Exercise',
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        subtitle: Text(
-          '${workout['sets']} sets × ${workout['reps']} reps'
-          '\nWeight: ${workout['weight']} kg'
-          ' • Duration: ${workout['duration_minutes']} min'
-          '\nCompleted: $dateLabel',
-        ),
+        subtitle: Text(details),
         isThreeLine: true,
       ),
     );
@@ -389,15 +474,9 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 8),
-
-            Text(
-              'Exercises added: $_sessionExerciseCount',
-            ),
-
+            Text('Activities added: $_sessionExerciseCount'),
             const SizedBox(height: 12),
-
             FilledButton.icon(
               onPressed: _isCompletingSession || _isSaving
                   ? null
@@ -426,182 +505,209 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
 
     return RallyBackground(
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text(
-          'Workout History',
-          style: TextStyle(color: Colors.white),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          title: const Text(
+            'Workout History',
+            style: TextStyle(color: Colors.white),
+          ),
         ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadWorkouts,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // SESSION START / ACTIVE SESSION
+        body: RefreshIndicator(
+          onRefresh: _loadWorkouts,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // SESSION START / ACTIVE SESSION
 
-            if (!hasActiveSession)
+              if (!hasActiveSession)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Workout Session',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Start a workout session before recording '
+                          'your activities. Complete it when you finish '
+                          'to earn XP.',
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: _isStartingSession
+                              ? null
+                              : _startSession,
+                          icon: const Icon(Icons.play_arrow),
+                          label: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              _isStartingSession
+                                  ? 'Starting...'
+                                  : 'Start Workout',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                _activeSessionCard(),
+
+              const SizedBox(height: 16),
+
+              // RECORD ACTIVITY FORM
+
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Workout Session',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      const Text(
-                        'Start a workout session before recording '
-                        'your exercises. Complete it when you finish '
-                        'to earn XP.',
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      FilledButton.icon(
-                        onPressed: _isStartingSession
-                            ? null
-                            : _startSession,
-                        icon: const Icon(Icons.play_arrow),
-                        label: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(
-                            _isStartingSession
-                                ? 'Starting...'
-                                : 'Start Workout',
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Record an Activity',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              _activeSessionCard(),
+                        const SizedBox(height: 16),
+DropdownButtonFormField<String>(
+  initialValue: _selectedActivityType,
+  decoration: const InputDecoration(
+    labelText: 'Type of Workout',
+    border: OutlineInputBorder(),
+  ),
+  items: _activityTypes.map((type) {
+    return DropdownMenuItem<String>(
+      value: type,
+      child: Text(
+        type[0].toUpperCase() + type.substring(1),
+      )
+    );
+  }).toList(),
+  onChanged: !hasActiveSession || _isSaving
+      ? null
+      : (value) {
+          if (value == null) return;
 
-            const SizedBox(height: 16),
+          setState(() {
+            _selectedActivityType = value;
 
-            // RECORD EXERCISE FORM
+            // Clear previous activity inputs when switching types.
+            _exerciseController.clear();
+            _setsController.clear();
+            _repsController.clear();
+            _weightController.clear();
+            _durationController.clear();
+            _distanceController.clear();
+          });
+        },
+),
 
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Record an Exercise',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+
+                        const SizedBox(height: 12),
+
+                        if (_isCardio) ...[
+                          _distanceField(),
+                          const SizedBox(height: 12),
+                        ] else ...[
+                          TextFormField(
+                            controller: _exerciseController,
+                            enabled: hasActiveSession && !_isSaving,
+                            decoration: const InputDecoration(
+                              labelText: 'Name of Exercise',
+                              hintText: 'e.g. Squats',
+                              border: OutlineInputBorder(),
+                            ),
+                            validator: (value) {
+                              if (value == null ||
+                                  value.trim().isEmpty) {
+                                return 'Enter an exercise name';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          _numberField(_setsController, 'Sets'),
+                          const SizedBox(height: 12),
+                          _numberField(_repsController, 'Reps'),
+                          const SizedBox(height: 12),
+                          _numberField(
+                            _weightController,
+                            'Weight Used (kg)',
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+
+                        _numberField(
+                          _durationController,
+                          'Duration (minutes)',
                         ),
-                      ),
 
-                      const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                      TextFormField(
-                        controller: _exerciseController,
-                        enabled: hasActiveSession && !_isSaving,
-                        decoration: const InputDecoration(
-                          labelText: 'Exercise',
-                          hintText: 'e.g. Squats',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null ||
-                              value.trim().isEmpty) {
-                            return 'Enter an exercise name';
-                          }
-
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      _numberField(_setsController, 'Sets'),
-
-                      const SizedBox(height: 12),
-
-                      _numberField(_repsController, 'Reps'),
-
-                      const SizedBox(height: 12),
-
-                      _numberField(
-                        _weightController,
-                        'Weight Used (kg)',
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      _numberField(
-                        _durationController,
-                        'Duration (minutes)',
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      FilledButton(
-                        onPressed: !hasActiveSession || _isSaving
-                            ? null
-                            : _saveWorkout,
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(
-                            _isSaving
-                                ? 'Saving...'
-                                : 'Add Exercise to Session',
+                        FilledButton(
+                          onPressed: !hasActiveSession || _isSaving
+                              ? null
+                              : _saveWorkout,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              _isSaving
+                                  ? 'Saving...'
+                                  : 'Add Activity to Session',
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // PREVIOUS WORKOUTS
+              // PREVIOUS WORKOUTS
 
-            const Text(
-              'Previous Exercises',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            if (_isLoading)
-              const Center(
-                child: CircularProgressIndicator(),
-              )
-            else if (_workouts.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: Text('No workouts recorded yet.'),
+              const Text(
+                'Previous Activities',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
-              )
-            else
-              ..._workouts.map(_workoutCard),
-          ],
+              ),
+
+              const SizedBox(height: 12),
+
+              if (_isLoading)
+                const Center(
+                  child: CircularProgressIndicator(),
+                )
+              else if (_workouts.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text('No workouts recorded yet.'),
+                  ),
+                )
+              else
+                ..._workouts.map(_workoutCard),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 }
